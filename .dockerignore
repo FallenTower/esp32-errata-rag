@@ -1,0 +1,12 @@
+# 构建上下文只需要 requirements.txt / src / scripts，其余全部排除
+.git
+.gitignore
+.env
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+data/
+.cache/
+*.md
+!requirements.txt

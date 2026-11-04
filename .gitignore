@@ -1,0 +1,29 @@
+# ---------- 机密 ----------
+.env
+.env.*
+!.env.example
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---------- 模型 / 运行时缓存 ----------
+.cache/
+
+# ---------- 数据 ----------
+# 原始 PDF 为二进制文件，无法行级 Diff，不纳入主仓库（可从乐鑫官网重新下载）
+data/raw_pdfs/*.pdf
+# 结构化 Markdown 仓库是由 GitOps 管线独立管理的嵌套 Git 仓库，主仓库不跟踪
+data/md_git_repo/
+
+# ---------- IDE / OS ----------
+.vscode/
+.idea/
+.DS_Store
+*:Zone.Identifier
