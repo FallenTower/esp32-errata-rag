@@ -1,4 +1,4 @@
-"""子块向量化：稠密向量 (DashScope EMBEDDING_MODEL) + BM25 稀疏向量。
+"""向量化：稠密向量 (DashScope EMBEDDING_MODEL) + BM25 稀疏向量（文档侧入库 / 查询侧检索共用同一分词器）。
 
 稠密：OpenAI 兼容接口批量调用，按 EMBEDDING_BATCH_SIZE 分批、EMBEDDING_CONCURRENCY 并发，
       记录调用次数 / 文本数 / token 数，供增量同步统计“0 Embedding 调用”。
@@ -151,3 +151,9 @@ class BM25SparseEncoder:
 
     def encode_documents(self, texts: Sequence[str]) -> list[models.SparseVector]:
         return [self.encode_document(t) for t in texts]
+
+    @staticmethod
+    def encode_query(text: str) -> models.SparseVector:
+        """查询侧：每个去重词项权重 1.0，与文档侧 TF 饱和权重点积后再乘服务端 IDF，即 BM25 得分。"""
+        indices = sorted({token_index(t) for t in tokenize(text)})
+        return models.SparseVector(indices=indices, values=[1.0] * len(indices))

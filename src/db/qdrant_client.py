@@ -234,6 +234,52 @@ async def invalidate_cache_for_chips(chip_models: Sequence[str]) -> None:
         )
 
 
+# =============================================================================
+# 语义缓存集合 query_cache（在线问答使用）
+# =============================================================================
+async def search_cache(vector: list[float], chips: Sequence[str], min_created_at: int,
+                       score_threshold: float, limit: int = 3) -> list[models.ScoredPoint]:
+    """向量近邻检索缓存：按 chip_model 预过滤 + TTL 过滤 + 相似度阈值。"""
+    flt = models.Filter(must=[
+        models.FieldCondition(key="chip_model", match=models.MatchAny(any=list(chips))),
+        models.FieldCondition(key="created_at", range=models.Range(gte=min_created_at)),
+    ])
+    res = await get_qdrant_client().query_points(
+        get_settings().qdrant_cache_collection, query=vector, using=DENSE_VECTOR_NAME, query_filter=flt,
+        limit=limit, score_threshold=score_threshold, with_payload=True,
+    )
+    return list(res.points)
+
+
+async def upsert_cache_point(point_id: str, vector: list[float], payload: dict[str, Any]) -> None:
+    await get_qdrant_client().upsert(
+        get_settings().qdrant_cache_collection, wait=True,
+        points=[models.PointStruct(id=point_id, vector={DENSE_VECTOR_NAME: vector}, payload=payload)],
+    )
+
+
+async def cache_points_exist(point_ids: Sequence[str]) -> set[str]:
+    if not point_ids:
+        return set()
+    recs = await get_qdrant_client().retrieve(get_settings().qdrant_cache_collection, ids=list(point_ids),
+                                              with_payload=False, with_vectors=False)
+    return {str(r.id) for r in recs}
+
+
+async def delete_cache(chips: Optional[Sequence[str]] = None, created_before: Optional[int] = None) -> None:
+    """清理语义缓存：全部 / 指定芯片 / 过期条目。"""
+    must: list[models.Condition] = []
+    if chips:
+        must.append(models.FieldCondition(key="chip_model", match=models.MatchAny(any=list(chips))))
+    if created_before is not None:
+        must.append(models.FieldCondition(key="created_at", range=models.Range(lt=created_before)))
+    await get_qdrant_client().delete(
+        get_settings().qdrant_cache_collection,
+        points_selector=models.FilterSelector(filter=models.Filter(must=must)),
+        wait=True,
+    )
+
+
 async def count_points(collection: str, query_filter: Optional[models.Filter] = None) -> int:
     result = await get_qdrant_client().count(collection, count_filter=query_filter, exact=True)
     return int(result.count)

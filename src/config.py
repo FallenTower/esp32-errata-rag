@@ -17,6 +17,7 @@ import socket
 from enum import Enum
 from functools import lru_cache
 from pathlib import Path
+from typing import Optional
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -111,6 +112,29 @@ class Settings(BaseSettings):
     bm25_k1: float = Field(default=1.2, gt=0)
     bm25_b: float = Field(default=0.75, ge=0, le=1)
     bm25_avg_doc_len: float = Field(default=160.0, gt=0)
+
+    # ---------------- 在线检索（SPEC §4）----------------
+    dense_top_k: int = Field(default=20, gt=0, le=100)  # Dense 路召回数
+    sparse_top_k: int = Field(default=20, gt=0, le=100)  # BM25 稀疏路召回数
+    rrf_k: int = Field(default=60, gt=0)  # RRF 平滑常数：score = Σ 1 / (k + rank)
+    rrf_top_n: int = Field(default=15, gt=0, le=50)  # RRF 初筛保留候选子块数
+    rerank_top_n: int = Field(default=5, gt=0, le=20)  # Cross-Encoder 精排截取数
+    rerank_timeout: float = Field(default=20.0, gt=0)
+    confidence_threshold: float = Field(default=0.40, ge=0, le=1)  # Top-1 精排分低于此值拒答
+    context_min_score: float = Field(default=0.40, ge=0, le=1)  # 低于此分的父块不进入 LLM 上下文（降噪）
+
+    # ---------------- 双校验语义缓存 ----------------
+    cache_similarity_threshold: float = Field(default=0.94, gt=0, le=1)
+    cache_ttl_seconds: int = Field(default=86400, gt=0)
+    cache_l1_maxsize: int = Field(default=1024, gt=0)
+
+    # ---------------- 生成 ----------------
+    chat_temperature: float = Field(default=0.1, ge=0, le=2)
+    chat_max_tokens: int = Field(default=1500, gt=0)
+    chat_timeout: float = Field(default=120.0, gt=0)
+
+    # ---------------- 管理端点鉴权（为空则不鉴权，仅限本地开发）----------------
+    admin_token: Optional[SecretStr] = None
 
     @field_validator("raw_pdf_dir", "md_git_repo_dir", "docling_cache_dir", mode="after")
     @classmethod
