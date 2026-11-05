@@ -15,8 +15,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import lru_cache
-from typing import Any, Union
+from typing import Any, Optional, Union
 
 from qdrant_client import AsyncQdrantClient, models
 
@@ -177,6 +178,65 @@ async def init_qdrant(recreate: bool = False) -> dict[str, bool]:
         s.qdrant_children_collection: await ensure_children_collection(recreate),
         s.qdrant_cache_collection: await ensure_cache_collection(recreate),
     }
+
+
+# =============================================================================
+# 子块写入 / 精确删除（块级增量同步使用）
+# =============================================================================
+def _match_any(key: str, values: Sequence[str]) -> models.Filter:
+    return models.Filter(must=[models.FieldCondition(key=key, match=models.MatchAny(any=list(values)))])
+
+
+async def upsert_children(points: Sequence[models.PointStruct], batch_size: int = 64) -> int:
+    """批量写入子块（point id 为确定性 uuid5，重复写入即幂等覆盖）。返回写入点数。"""
+    client, name = get_qdrant_client(), get_settings().qdrant_children_collection
+    for i in range(0, len(points), batch_size):
+        await client.upsert(name, points=list(points[i:i + batch_size]), wait=True)
+    return len(points)
+
+
+async def delete_children_by_parent_ids(parent_ids: Sequence[str]) -> None:
+    """按 parent_id 精确删除子块（父块修改 / 删除时调用）。"""
+    if parent_ids:
+        await get_qdrant_client().delete(
+            get_settings().qdrant_children_collection,
+            points_selector=models.FilterSelector(filter=_match_any("parent_id", parent_ids)),
+            wait=True,
+        )
+
+
+async def delete_children_by_doc_id(doc_id: str) -> None:
+    """删除整份文档的全部子块（Markdown 文件被移除时调用）。"""
+    await get_qdrant_client().delete(
+        get_settings().qdrant_children_collection,
+        points_selector=models.FilterSelector(filter=_match_any("doc_id", [doc_id])),
+        wait=True,
+    )
+
+
+async def set_children_payload(parent_id: str, payload: dict[str, Any]) -> None:
+    """仅更新子块元数据（如页码漂移），不触发向量重算。"""
+    await get_qdrant_client().set_payload(
+        get_settings().qdrant_children_collection,
+        payload=payload,
+        points=models.FilterSelector(filter=_match_any("parent_id", [parent_id])),
+        wait=True,
+    )
+
+
+async def invalidate_cache_for_chips(chip_models: Sequence[str]) -> None:
+    """清理指定芯片的语义缓存（该芯片勘误内容发生变化后，旧答案不再可信）。"""
+    if chip_models:
+        await get_qdrant_client().delete(
+            get_settings().qdrant_cache_collection,
+            points_selector=models.FilterSelector(filter=_match_any("chip_model", chip_models)),
+            wait=True,
+        )
+
+
+async def count_points(collection: str, query_filter: Optional[models.Filter] = None) -> int:
+    result = await get_qdrant_client().count(collection, count_filter=query_filter, exact=True)
+    return int(result.count)
 
 
 async def describe_collection(name: str) -> dict[str, Any]:

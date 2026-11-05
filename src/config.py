@@ -95,7 +95,24 @@ class Settings(BaseSettings):
     raw_pdf_dir: Path = Path("./data/raw_pdfs")
     md_git_repo_dir: Path = Path("./data/md_git_repo")
 
-    @field_validator("raw_pdf_dir", "md_git_repo_dir", mode="after")
+    # ---------------- ETL：Docling 解析 ----------------
+    # HuggingFace 镜像：Docling 首次拉取版面分析 / TableFormer 权重时使用
+    hf_endpoint: str = "https://hf-mirror.com"
+    docling_num_threads: int = Field(default=8, gt=0)
+    # Docling 解析结果 (DoclingDocument JSON) 缓存目录，按 PDF SHA-256 命中
+    docling_cache_dir: Path = Path("./.cache/docling")
+
+    # ---------------- ETL：分块与向量化 ----------------
+    child_chunk_target_chars: int = Field(default=360, gt=50)
+    child_chunk_max_chars: int = Field(default=720, gt=100)
+    embedding_batch_size: int = Field(default=10, gt=0, le=100)  # 百炼兼容接口单批上限 10
+    embedding_concurrency: int = Field(default=4, gt=0, le=32)
+    # BM25 文档侧参数；avg_doc_len 取固定常数，保证增量写入时历史稀疏向量无需重算
+    bm25_k1: float = Field(default=1.2, gt=0)
+    bm25_b: float = Field(default=0.75, ge=0, le=1)
+    bm25_avg_doc_len: float = Field(default=160.0, gt=0)
+
+    @field_validator("raw_pdf_dir", "md_git_repo_dir", "docling_cache_dir", mode="after")
     @classmethod
     def _resolve_project_path(cls, v: Path) -> Path:
         return v if v.is_absolute() else (PROJECT_ROOT / v).resolve()

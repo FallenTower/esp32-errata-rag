@@ -22,5 +22,10 @@ qdrant-client>=1.12,<2
 cachetools>=5.3
 
 # ---- 版面解析 ETL 与块级 GitOps ----
+# 注意: docling 依赖 torch，请先从 CPU 索引安装以避免拉取 CUDA 依赖:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 docling>=2.5
 GitPython>=3.1.43
+
+# ---- BM25 稀疏向量中文分词 ----
+jieba>=0.42
