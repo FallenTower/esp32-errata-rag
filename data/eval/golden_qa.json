@@ -1,0 +1,3181 @@
+{
+  "meta": {
+    "name": "ESP32 全系列芯片勘误表黄金评测集",
+    "version": "1.0",
+    "created_at": "2026-11-05 13:27:50",
+    "seed": 42,
+    "generator_model": "qwen3.8-flash",
+    "source": {
+      "parent_chunks": 114,
+      "md_repo_head": "9c88de95aff388778d41b34387d65c6248b51977"
+    },
+    "counts": {
+      "cross_chip_disambiguation": 35,
+      "silicon_revision_matrix": 35,
+      "hex_register_workaround": 30,
+      "unanswerable_rejection": 20
+    },
+    "llm_usage": {
+      "calls": 168,
+      "prompt_tokens": 70808,
+      "completion_tokens": 20269
+    },
+    "validation": {
+      "passed": true,
+      "errors": []
+    }
+  },
+  "items": [
+    {
+      "id": "CC-001",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-C3 的 SAR ADC 时遇到一个问题：在 DMA 连续转换模式下，如果先暂停 ADC 再重启，采集到的数据会出现乱码或者采样次数少于配置值。请问这是该芯片的已知缺陷吗？具体影响哪些晶圆版本？有没有推荐的规避措施或寄存器操作序列来解决这个问题？",
+      "target_chips": [
+        "ESP32-C3"
+      ],
+      "expected_parent_ids": [
+        "esp32-c3_errata#ADC-270"
+      ],
+      "ground_truth": "1. 故障机理：SAR ADC 在 DMA 连续转换模式下暂停后重启时，内部硬件计数器不会自动清零且无专用手动清零寄存器，导致采样结果乱码或次数不足。\n2. 受影响版本：v0.0, v0.1, v0.2, v0.3, v0.4, v1.1。\n3. 规避措施步骤1：启动前将 SYSTEM_APB_SARADC_RST 位置 1 再清 0 以复位 ADC。\n4. 规避措施步骤2：将 APB_SARADC_APB_ADC_EOF_NUM 字段依次配置为上个配置值至 0 之间的所有值以清除计数（耗时约 14 ms）。",
+      "key_points": [
+        "故障机理：SAR ADC 在 DMA 连续转换模式下暂停后重启时，内部硬件计数器不会自动清零且无专用手动清零寄存器，导致采样结果乱码或次数不足。",
+        "受影响版本：v0.0, v0.1, v0.2, v0.3, v0.4, v1.1。",
+        "规避措施步骤1：启动前将 SYSTEM_APB_SARADC_RST 位置 1 再清 0 以复位 ADC。",
+        "规避措施步骤2：将 APB_SARADC_APB_ADC_EOF_NUM 字段依次配置为上个配置值至 0 之间的所有值以清除计数（耗时约 14 ms）。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c3_errata#ADC-270",
+        "errata_id": "ADC-270",
+        "family": "ADC",
+        "module": "SAR ADC",
+        "chips_sharing_family": [
+          "ESP32-C6",
+          "ESP32-H2",
+          "ESP32-S2",
+          "ESP32-S3"
+        ],
+        "page_num": 8
+      }
+    },
+    {
+      "id": "CC-002",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32 时发现，当 CPU 执行特定的汇编指令序列（如 store.x 后紧跟 load.y）访问外部 SRAM 时，偶尔会出现读写数据错误。请问这是 ESP32 的已知缺陷吗？具体影响哪些晶圆版本？在代码层面或 SDK 层面有什么规避措施？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#CPU-3.9"
+      ],
+      "ground_truth": "1. 该问题影响 ESP32 芯片的 v1.0 和 v1.1 版本，表现为 CPU 在访问外部 SRAM 时小概率发生读写错误，特别是当 store.x 和 load.y 指令访问相同地址且间隔少于4条中间指令时。\n2. 故障机理分为两种情况：当 x >= y 时，写数据会丢失；当 x < y 时，不仅写数据丢失，读数据也会出错。\n3. 规避措施包括：在 ESP-IDF v3.0 及更高版本中启用外部 SRAM 可自动绕过此问题；若在底层代码中手动规避，x >= y 时需在两条指令间插入 4 个 nop 指令，x < y 时需插入 memw 指令。\n4. 该硬件缺陷已在芯片版本 v3.0 中彻底修复。",
+      "key_points": [
+        "该问题影响 ESP32 芯片的 v1.0 和 v1.1 版本，表现为 CPU 在访问外部 SRAM 时小概率发生读写错误，特别是当 store.x 和 load.y 指令访问相同地址且间隔少于4条中间指令时。",
+        "故障机理分为两种情况：当 x >= y 时，写数据会丢失；当 x < y 时，不仅写数据丢失，读数据也会出错。",
+        "规避措施包括：在 ESP-IDF v3.0 及更高版本中启用外部 SRAM 可自动绕过此问题；若在底层代码中手动规避，x >= y 时需在两条指令间插入 4 个 nop 指令，x < y 时需插入 memw 指令。",
+        "该硬件缺陷已在芯片版本 v3.0 中彻底修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#CPU-3.9",
+        "errata_id": "CPU-3.9",
+        "family": "CPU",
+        "module": "CPU",
+        "chips_sharing_family": [
+          "ESP32-C2",
+          "ESP32-C3",
+          "ESP32-C6",
+          "ESP32-H2"
+        ],
+        "page_num": 12
+      }
+    },
+    {
+      "id": "CC-003",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-C6 的 RMT 外设时，发现启用持续发送模式后，传输结束的空闲信号电平不符合预期，似乎没有由结束标志决定而是变得不确定。请问这是已知缺陷吗？影响哪些芯片版本？有没有推荐的规避方法或软件补丁？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#RMT-176"
+      ],
+      "ground_truth": "1. 故障机理：在持续发送模式下，停止数据传输后，通道空闲状态的信号电平不由结束标志中的 level 段决定，而是由回卷数据携带的电平决定，导致最终电平不确定。\n2. 受影响版本：ESP32-C6 晶圆版本 v0.0、v0.1 和 v0.2 均受此问题影响。\n3. 规避措施：建议置位寄存器 RMT_IDLE_OUT_EN_CHn，从而仅使用寄存器来控制空闲状态的信号电平。\n4. 软件修复：从 ESP-IDF v5.1 版本开始已自动绕过该问题，在这些版本中空闲状态的信号电平只能由寄存器控制。",
+      "key_points": [
+        "故障机理：在持续发送模式下，停止数据传输后，通道空闲状态的信号电平不由结束标志中的 level 段决定，而是由回卷数据携带的电平决定，导致最终电平不确定。",
+        "受影响版本：ESP32-C6 晶圆版本 v0.0、v0.1 和 v0.2 均受此问题影响。",
+        "规避措施：建议置位寄存器 RMT_IDLE_OUT_EN_CHn，从而仅使用寄存器来控制空闲状态的信号电平。",
+        "软件修复：从 ESP-IDF v5.1 版本开始已自动绕过该问题，在这些版本中空闲状态的信号电平只能由寄存器控制。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#RMT-176",
+        "errata_id": "RMT-176",
+        "family": "RMT",
+        "module": "RMT",
+        "chips_sharing_family": [
+          "ESP32-H2",
+          "ESP32-P4",
+          "ESP32-S3"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "CC-004",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-C6 时发现，当启用 flash 自动暂停功能后，如果软件通过 SPI1 进行擦除或写入操作，同时 cache 通过 SPI0 读取 flash，偶尔会出现读出数据异常导致程序崩溃的情况。请问这是 ESP32-C6 的已知缺陷吗？具体影响哪些芯片版本？有没有临时的规避措施？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#SPI-304"
+      ],
+      "ground_truth": "1. 故障机理：启用 flash 自动暂停功能后，SPI1 擦写与 SPI0 读取并发时，实际请求顺序变为“擦除/写入 > 读取”，而非预期的“擦除/写入 > 暂停/等待空闲 > 读取”，导致读出数据异常。\n2. 受影响版本：晶圆版本 v0.0 和 v0.1 存在此问题，v0.2 及后续版本已修复。\n3. 规避措施：禁用 flash 自动暂停功能。",
+      "key_points": [
+        "故障机理：启用 flash 自动暂停功能后，SPI1 擦写与 SPI0 读取并发时，实际请求顺序变为“擦除/写入 > 读取”，而非预期的“擦除/写入 > 暂停/等待空闲 > 读取”，导致读出数据异常。",
+        "受影响版本：晶圆版本 v0.0 和 v0.1 存在此问题，v0.2 及后续版本已修复。",
+        "规避措施：禁用 flash 自动暂停功能。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#SPI-304",
+        "errata_id": "SPI-304",
+        "family": "SPI",
+        "module": "SPI",
+        "chips_sharing_family": [
+          "ESP32-H2",
+          "ESP32-S2",
+          "ESP32-S31"
+        ],
+        "page_num": 10
+      }
+    },
+    {
+      "id": "CC-005",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32 的音频功能时，发现配置 Audio PLL 频率的范围和精度受限。经查资料得知这与时钟模块有关，请问在 ESP32 芯片上，这个时钟外设的 Audio PLL 具体存在什么缺陷？影响哪些晶圆版本？有没有规避措施或解决方案？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#CLK-3.7"
+      ],
+      "ground_truth": "1. 故障机理：在 v0.0 版本中，配置 Audio PLL 频率时不会用到 sdm0 和 sdm1 寄存器，导致 PLL 频率可配置的范围和精度受到限制。\n2. 受影响版本：仅影响晶圆版本 v0.0；v1.0、v1.1、v3.0 及 v3.1 版本均已修复此问题。\n3. 规避/解决方案：使用 ESP-IDF v3.0 及更高版本的 I2S 驱动程序设置频率可自动适配公式，但 v0.0 硬件本身仍有限制；根本解决方案是升级至已修复该问题的 v1.0 及之后版本的芯片。",
+      "key_points": [
+        "故障机理：在 v0.0 版本中，配置 Audio PLL 频率时不会用到 sdm0 和 sdm1 寄存器，导致 PLL 频率可配置的范围和精度受到限制。",
+        "受影响版本：仅影响晶圆版本 v0.0；v1.0、v1.1、v3.0 及 v3.1 版本均已修复此问题。",
+        "规避/解决方案：使用 ESP-IDF v3.0 及更高版本的 I2S 驱动程序设置频率可自动适配公式，但 v0.0 硬件本身仍有限制；根本解决方案是升级至已修复该问题的 v1.0 及之后版本的芯片。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#CLK-3.7",
+        "errata_id": "CLK-3.7",
+        "family": "CLK",
+        "module": "时钟",
+        "chips_sharing_family": [
+          "ESP32-C6",
+          "ESP32-H2"
+        ],
+        "page_num": 19
+      }
+    },
+    {
+      "id": "CC-006",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-H2 芯片的 ECDSA_DS 外设时，发现提交包含无效 s 值（如 s=0 或 s=n）的签名进行验证时，系统竟然返回 'valid'。请问这是已知缺陷吗？具体影响哪些晶圆版本？有没有推荐的规避方案？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#ECDSA_DS-837"
+      ],
+      "ground_truth": "1. 故障机理：当向 ECDSA_DS 外设提交带有无效 s 值（s = 0 或 n）的签名 {r = (Qa + G).x, s = 0 或 n} 进行任意消息和公钥验证时，该外设会错误地将此签名报告为 \"valid\"。\n2. 受影响版本：该问题影响 v0.0 和 v0.1 版本的晶圆；v1.2 版本已修复或不在此列。\n3. 规避措施：建议使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。\n4. 解决方案状态：目前暂无针对该硬件缺陷的软件或固件修复计划。",
+      "key_points": [
+        "故障机理：当向 ECDSA_DS 外设提交带有无效 s 值（s = 0 或 n）的签名 {r = (Qa + G).x, s = 0 或 n} 进行任意消息和公钥验证时，该外设会错误地将此签名报告为 \"valid\"。",
+        "受影响版本：该问题影响 v0.0 和 v0.1 版本的晶圆；v1.2 版本已修复或不在此列。",
+        "规避措施：建议使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。",
+        "解决方案状态：目前暂无针对该硬件缺陷的软件或固件修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#ECDSA_DS-837",
+        "errata_id": "ECDSA_DS-837",
+        "family": "ECDSA_DS",
+        "module": "ECDSA_DS",
+        "chips_sharing_family": [
+          "ESP32-P4",
+          "ESP32-S31"
+        ],
+        "page_num": 14
+      }
+    },
+    {
+      "id": "CC-007",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-H2 的 I2C 通信时，发现当从机启用 non-FIFO 模式且主机进行分多次读操作时，无法正确读取数据。请问这是该芯片的已知缺陷吗？影响哪些版本？有没有临时的规避配置或最终的修复方案？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#I2C-308"
+      ],
+      "ground_truth": "1. 故障机理：在启用 I2C 从机 non-FIFO 模式且主机多次对从机进行读操作时，主机无法正确读取从机数据。\n2. 受影响版本：晶圆版本 v0.0 和 v0.1 存在此问题，v1.2 已修复。\n3. 规避措施：需配置寄存器 I2C_FIFO_ADDR_CFG_EN 和 I2C_SLV_TX_AUTO_START_EN 为 1，I2C_FIFO_PRT_EN 为 0；主机必须使用特定命令序列（RSTART -> WRITE slave addr/fifo addr -> RSTART -> WRITE slave addr -> READ NACK -> STOP）且每次仅读取一个字节。",
+      "key_points": [
+        "故障机理：在启用 I2C 从机 non-FIFO 模式且主机多次对从机进行读操作时，主机无法正确读取从机数据。",
+        "受影响版本：晶圆版本 v0.0 和 v0.1 存在此问题，v1.2 已修复。",
+        "规避措施：需配置寄存器 I2C_FIFO_ADDR_CFG_EN 和 I2C_SLV_TX_AUTO_START_EN 为 1，I2C_FIFO_PRT_EN 为 0；主机必须使用特定命令序列（RSTART -> WRITE slave addr/fifo addr -> RSTART -> WRITE slave addr -> READ NACK -> STOP）且每次仅读取一个字节。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#I2C-308",
+        "errata_id": "I2C-308",
+        "family": "I2C",
+        "module": "I2C",
+        "chips_sharing_family": [
+          "ESP32-P4",
+          "ESP32-S2"
+        ],
+        "page_num": 10
+      }
+    },
+    {
+      "id": "CC-008",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32 的 RTC 模块时遇到一个问题：如果配置在 Light-sleep 模式下关闭 RTC 外设电源，唤醒后 CPU 读取 RTC 电源域寄存器偶尔会出错。请问这是 ESP32 哪个版本的已知缺陷？有什么规避方法吗？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#RTC-126"
+      ],
+      "ground_truth": "1. 故障机理：在 Light-sleep 模式下关闭 RTC 外设电源，唤醒后 CPU 读取 RTC 电源域寄存器有一定概率出错。\n2. 受影响版本：v0.0, v1.0, v1.1, v3.0, v3.1。\n3. 规避措施：建议避免在 Light-sleep 模式下关闭 RTC 外设的电源，此操作不会影响功耗。",
+      "key_points": [
+        "故障机理：在 Light-sleep 模式下关闭 RTC 外设电源，唤醒后 CPU 读取 RTC 电源域寄存器有一定概率出错。",
+        "受影响版本：v0.0, v1.0, v1.1, v3.0, v3.1。",
+        "规避措施：建议避免在 Light-sleep 模式下关闭 RTC 外设的电源，此操作不会影响功耗。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#RTC-126",
+        "errata_id": "RTC-126",
+        "family": "RTC",
+        "module": "RTC",
+        "chips_sharing_family": [
+          "ESP32-S2",
+          "ESP32-S3"
+        ],
+        "page_num": 20
+      }
+    },
+    {
+      "id": "CC-009",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-P4 的 Analog 外设时发现，当进入 Light-sleep 模式并关闭外设电源域后，输出调压器无法为外部 PCB 组件正常供电。请问这是 ESP32-P4 哪个晶圆版本存在的已知缺陷？其根本原因是什么？在软件层面应如何规避此问题？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#Analog-765"
+      ],
+      "ground_truth": "1. 该缺陷仅存在于 ESP32-P4 的 v3.0 晶圆版本中，v0.0/v1.0/v1.3/v3.1/v3.2 等版本均不受影响或已修复。\n2. 故障机理是当外设电源域被关闭时，输出调压器（Output Regulator）无法正常供电。\n3. 规避措施：若需使用输出调压器为外部 PCB 组件供电，请勿在 Light-sleep 模式下关闭外设电源域。\n4. 官方解决方案是在芯片版本 v3.1 中已修复该问题。",
+      "key_points": [
+        "该缺陷仅存在于 ESP32-P4 的 v3.0 晶圆版本中，v0.0/v1.0/v1.3/v3.1/v3.2 等版本均不受影响或已修复。",
+        "故障机理是当外设电源域被关闭时，输出调压器（Output Regulator）无法正常供电。",
+        "规避措施：若需使用输出调压器为外部 PCB 组件供电，请勿在 Light-sleep 模式下关闭外设电源域。",
+        "官方解决方案是在芯片版本 v3.1 中已修复该问题。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#Analog-765",
+        "errata_id": "Analog-765",
+        "family": "ANALOG",
+        "module": "Analog",
+        "chips_sharing_family": [
+          "ESP32-S3"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "CC-010",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32 的 LEDC 外设时，发现当配置为递减渐变模式且 scale 寄存器设为 1 时，如果 duty 值处于特定边界（如最大分辨率对应的值），下一次变化会出现数值溢出而非预期的减一。请问这是 ESP32 上 LEDC 的已知缺陷吗？具体影响哪些晶圆版本？在软件层面有什么规避或解决方案？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#LEDC-3.12"
+      ],
+      "ground_truth": "1. 故障机理：在 LEDC 递减渐变且 LEDC_DUTY_SCALE_HSCHn/LSTIMERx 为 1 时，若 duty 值为 2^LEDC_HSTIMERx_DUTY_RES（或低速通道对应值），下一次 duty 变化实际发生溢出（+1）而非预期减一（-1）。\n2. 受影响版本：ESP32 晶圆版本 v0.0、v1.0、v1.1、v3.0、v3.1 均受此问题影响。\n3. 规避措施：避免同时满足以下三个条件：启动递减渐变功能、scale 寄存器设置为 1、duty 值为 2^LEDC_HSTIMERx_DUTY_RES 或 2^LEDC_LSTIMERx_DUTY_RES。\n4. 解决方案：升级至 ESP-IDF commit ID b2e264e 及以后版本（自 v3.1 起发布），驱动层已自动绕过该硬件缺陷。",
+      "key_points": [
+        "故障机理：在 LEDC 递减渐变且 LEDC_DUTY_SCALE_HSCHn/LSTIMERx 为 1 时，若 duty 值为 2^LEDC_HSTIMERx_DUTY_RES（或低速通道对应值），下一次 duty 变化实际发生溢出（+1）而非预期减一（-1）。",
+        "受影响版本：ESP32 晶圆版本 v0.0、v1.0、v1.1、v3.0、v3.1 均受此问题影响。",
+        "规避措施：避免同时满足以下三个条件：启动递减渐变功能、scale 寄存器设置为 1、duty 值为 2^LEDC_HSTIMERx_DUTY_RES 或 2^LEDC_LSTIMERx_DUTY_RES。",
+        "解决方案：升级至 ESP-IDF commit ID b2e264e 及以后版本（自 v3.1 起发布），驱动层已自动绕过该硬件缺陷。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#LEDC-3.12",
+        "errata_id": "LEDC-3.12",
+        "family": "LEDC",
+        "module": "LEDC",
+        "chips_sharing_family": [
+          "ESP32-H2"
+        ],
+        "page_num": 28
+      }
+    },
+    {
+      "id": "CC-011",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32 时发现，当电源电压跌落触发欠压复位（Brown-out Reset）后，芯片无法重新启动，一直卡在复位状态。请问这是 ESP32 的已知缺陷吗？具体影响哪些晶圆版本？有没有什么规避措施或解决方案？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#RES-3.4"
+      ],
+      "ground_truth": "1. 故障现象为 Brown-out Reset（欠压复位）功能无法正常工作，导致复位后芯片无法启动。\n2. 该问题仅影响 ESP32 v0.0 版本的晶圆，v1.0 及后续版本（v1.1, v3.0, v3.1）均已修复。\n3. 官方提供的变通方法为无，必须通过升级到已修复的芯片版本（v1.0 及以上）来解决该问题。",
+      "key_points": [
+        "故障现象为 Brown-out Reset（欠压复位）功能无法正常工作，导致复位后芯片无法启动。",
+        "该问题仅影响 ESP32 v0.0 版本的晶圆，v1.0 及后续版本（v1.1, v3.0, v3.1）均已修复。",
+        "官方提供的变通方法为无，必须通过升级到已修复的芯片版本（v1.0 及以上）来解决该问题。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#RES-3.4",
+        "errata_id": "RES-3.4",
+        "family": "RESET",
+        "module": "复位",
+        "chips_sharing_family": [
+          "ESP32-C6"
+        ],
+        "page_num": 18
+      }
+    },
+    {
+      "id": "CC-012",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S2 的触摸传感器功能时，发现前两次触发 TOUCH_SCAN_DONE_INT 中断读取到的原始数据值不确定。请问这是该芯片的已知缺陷吗？具体影响哪些晶圆版本？在底层驱动开发中应如何规避此问题？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#TOUCH-100"
+      ],
+      "ground_truth": "1. 故障现象：ESP32-S2 触摸传感器触发前两次 TOUCH_SCAN_DONE_INT 中断时，读到的原始中断数据值不确定。\n2. 受影响版本：v0.0 和 v1.0 晶圆版本均受此问题影响。\n3. 规避措施：建议直接跳过前两次 TOUCH_SCAN_DONE_INT 中断，此后关闭该中断并不再使用；若使用 ESP-IDF v4.3+ 的 touch_element 组件可自动绕过，底层驱动开发需参照该组件实现方法手动规避。",
+      "key_points": [
+        "故障现象：ESP32-S2 触摸传感器触发前两次 TOUCH_SCAN_DONE_INT 中断时，读到的原始中断数据值不确定。",
+        "受影响版本：v0.0 和 v1.0 晶圆版本均受此问题影响。",
+        "规避措施：建议直接跳过前两次 TOUCH_SCAN_DONE_INT 中断，此后关闭该中断并不再使用；若使用 ESP-IDF v4.3+ 的 touch_element 组件可自动绕过，底层驱动开发需参照该组件实现方法手动规避。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#TOUCH-100",
+        "errata_id": "TOUCH-100",
+        "family": "TOUCH",
+        "module": "触摸传感器",
+        "chips_sharing_family": [
+          "ESP32-S3"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "CC-013",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S2 时发现，当 USB OTG 与 I2S 或 SPI 外设同时通过 AHB 总线进行 DMA 传输时，USB OTG 的读写数据会出现异常。请问这是该芯片的已知缺陷吗？具体影响哪些晶圆版本？在软件层面有哪些规避措施或解决方案？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#USB-105"
+      ],
+      "ground_truth": "1. 故障机理：ESP32-S2 的 USB OTG 与 I2S、SPI 等外设同时请求高性能总线 (AHB) 时，AHB 总线可能产生错误仲裁信号，导致 USB OTG 读写操作出现异常数据。\n2. 受影响版本：该问题仅存在于 v0.0 版本的晶圆中，v1.0 版本已修复此硬件缺陷。\n3. 规避措施：对于 v0.0 版本，可避免 USB OTG 和冲突外设同时使用 DMA；或将 USB OTG 的 AHB Burst 设置为 INCR 模式以独占总线（需注意调整端点最大包大小 MPS 以避免超时）。\n4. 软件支持：ESP-IDF v4.4 起支持 USB Host，针对 v0.0 芯片自动启用 INCR 模式变通方案；从 v4.4.6, v5.0.4, v5.1.2 及 v5.2 版本起，若识别到 v1.0 及以上芯片则不再启用该变通方案。",
+      "key_points": [
+        "故障机理：ESP32-S2 的 USB OTG 与 I2S、SPI 等外设同时请求高性能总线 (AHB) 时，AHB 总线可能产生错误仲裁信号，导致 USB OTG 读写操作出现异常数据。",
+        "受影响版本：该问题仅存在于 v0.0 版本的晶圆中，v1.0 版本已修复此硬件缺陷。",
+        "规避措施：对于 v0.0 版本，可避免 USB OTG 和冲突外设同时使用 DMA；或将 USB OTG 的 AHB Burst 设置为 INCR 模式以独占总线（需注意调整端点最大包大小 MPS 以避免超时）。",
+        "软件支持：ESP-IDF v4.4 起支持 USB Host，针对 v0.0 芯片自动启用 INCR 模式变通方案；从 v4.4.6, v5.0.4, v5.1.2 及 v5.2 版本起，若识别到 v1.0 及以上芯片则不再启用该变通方案。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#USB-105",
+        "errata_id": "USB-105",
+        "family": "USB",
+        "module": "USB OTG",
+        "chips_sharing_family": [
+          "ESP32-S3"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "CC-014",
+      "category": "cross_chip_disambiguation",
+      "question": "在 ESP32-C6 上使用 SAR ADC 并通过 GDMA 传输数据时，发现存储的数据存在重复现象。请问该问题是由什么原因引起的？受影响的芯片版本有哪些？应该如何规避或解决？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#ADC-305"
+      ],
+      "ground_truth": "1. 当 AHB_CLK 与 APB_CLK 频率不同时，会触发多次 GDMA 访问导致数据重复存储。\n2. 受影响版本为 v0.0 和 v0.1，v0.2 已修复。\n3. 变通方法是将 PCR_APB_DIV_NUM 字段配置为 0（即分频系数设为 1），使两时钟频率一致。",
+      "key_points": [
+        "当 AHB_CLK 与 APB_CLK 频率不同时，会触发多次 GDMA 访问导致数据重复存储。",
+        "受影响版本为 v0.0 和 v0.1，v0.2 已修复。",
+        "变通方法是将 PCR_APB_DIV_NUM 字段配置为 0（即分频系数设为 1），使两时钟频率一致。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#ADC-305",
+        "errata_id": "ADC-305",
+        "family": "ADC",
+        "module": "SAR ADC",
+        "chips_sharing_family": [
+          "ESP32-C3",
+          "ESP32-H2",
+          "ESP32-S2",
+          "ESP32-S3"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "CC-015",
+      "category": "cross_chip_disambiguation",
+      "question": "在 ESP32-C2 芯片上使用 RISC-V CPU 进行内存拷贝时，如果执行非对齐的 load 指令后紧跟 store 指令，且两者访问区域通过 PMP/PMA 配置了不同权限，系统会触发加载访问错误异常（异常代码 5）。请问该缺陷影响哪些晶圆版本？有哪些规避措施或解决方案？",
+      "target_chips": [
+        "ESP32-C2"
+      ],
+      "expected_parent_ids": [
+        "esp32-c2_errata#CPU-863"
+      ],
+      "ground_truth": "1. 受影响晶圆版本包括 v0.0、v1.0、v1.1、v1.2 和 v2.0。\n2. 根因是非对齐 load 跨越字边界时被拆分为两次传输，第二次传输因时序问题错误地按照 store 的访问权限检查而非 load 的权限检查。\n3. 变通方法包括：在非对齐 load 与随后的 store 之间插入 nop 指令；或在内存拷贝时仅对首尾非对齐字使用非对齐访问，中间部分使用对齐访问；或为相关存储器区域配置相同的 PMP/PMA 权限。\n4. 目前暂无硬件修复计划。",
+      "key_points": [
+        "受影响晶圆版本包括 v0.0、v1.0、v1.1、v1.2 和 v2.0。",
+        "根因是非对齐 load 跨越字边界时被拆分为两次传输，第二次传输因时序问题错误地按照 store 的访问权限检查而非 load 的权限检查。",
+        "变通方法包括：在非对齐 load 与随后的 store 之间插入 nop 指令；或在内存拷贝时仅对首尾非对齐字使用非对齐访问，中间部分使用对齐访问；或为相关存储器区域配置相同的 PMP/PMA 权限。",
+        "目前暂无硬件修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c2_errata#CPU-863",
+        "errata_id": "CPU-863",
+        "family": "CPU",
+        "module": "RISC-V CPU",
+        "chips_sharing_family": [
+          "ESP32",
+          "ESP32-C3",
+          "ESP32-C6",
+          "ESP32-H2"
+        ],
+        "page_num": 7
+      }
+    },
+    {
+      "id": "CC-016",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-H2 的 RMT 外设时，发现启用持续发送模式后，传输结束的空闲信号电平不符合预期（似乎受回卷数据影响而非结束标志决定）。请问这是该芯片的已知缺陷吗？具体影响哪些晶圆版本？有没有推荐的软件规避方案或硬件修复版本？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#RMT-176"
+      ],
+      "ground_truth": "1. 故障机理：在 ESP32-H2 上启用 RMT 持续发送模式时，停止传输后的空闲信号电平不由结束标志中的 level 段决定，而是由回卷数据携带的电平决定，导致最终电平不确定。\n2. 受影响版本：该问题存在于晶圆版本 v0.0 和 v0.1 中；v1.2 及更高版本已在硬件层面修复。\n3. 规避措施：建议置位寄存器 RMT_IDLE_OUT_EN_CHn，仅使用寄存器来控制空闲状态的信号电平；或者使用 ESP-IDF v5.1 及以上版本，这些版本已自动绕过该问题。",
+      "key_points": [
+        "故障机理：在 ESP32-H2 上启用 RMT 持续发送模式时，停止传输后的空闲信号电平不由结束标志中的 level 段决定，而是由回卷数据携带的电平决定，导致最终电平不确定。",
+        "受影响版本：该问题存在于晶圆版本 v0.0 和 v0.1 中；v1.2 及更高版本已在硬件层面修复。",
+        "规避措施：建议置位寄存器 RMT_IDLE_OUT_EN_CHn，仅使用寄存器来控制空闲状态的信号电平；或者使用 ESP-IDF v5.1 及以上版本，这些版本已自动绕过该问题。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#RMT-176",
+        "errata_id": "RMT-176",
+        "family": "RMT",
+        "module": "RMT",
+        "chips_sharing_family": [
+          "ESP32-C6",
+          "ESP32-P4",
+          "ESP32-S3"
+        ],
+        "page_num": 12
+      }
+    },
+    {
+      "id": "CC-017",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-H2 的 SPI 外设时，发现启用 flash 自动暂停功能后，当软件通过 SPI1 进行擦除或写入操作且 Cache 同时通过 SPI0 读取 Flash 时，读出的数据会出现异常。请问这是 ESP32-H2 的已知缺陷吗？具体影响哪些芯片版本？有没有临时的规避措施？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#SPI-304"
+      ],
+      "ground_truth": "1. 故障机理：启用 flash 自动暂停功能后，SPI1 擦写与 SPI0 读取并发时，实际请求顺序变为“擦除/写入 > 读取”，而非预期的“擦除/写入 > 暂停/等待空闲 > 读取”，导致读出数据异常。\n2. 受影响版本：ESP32-H2 晶圆版本 v0.0 和 v0.1 受此问题影响。\n3. 规避措施：禁用 flash 自动暂停功能。\n4. 解决方案：该问题已在芯片版本 v1.2 中修复。",
+      "key_points": [
+        "故障机理：启用 flash 自动暂停功能后，SPI1 擦写与 SPI0 读取并发时，实际请求顺序变为“擦除/写入 > 读取”，而非预期的“擦除/写入 > 暂停/等待空闲 > 读取”，导致读出数据异常。",
+        "受影响版本：ESP32-H2 晶圆版本 v0.0 和 v0.1 受此问题影响。",
+        "规避措施：禁用 flash 自动暂停功能。",
+        "解决方案：该问题已在芯片版本 v1.2 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#SPI-304",
+        "errata_id": "SPI-304",
+        "family": "SPI",
+        "module": "SPI",
+        "chips_sharing_family": [
+          "ESP32-C6",
+          "ESP32-S2",
+          "ESP32-S31"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "CC-018",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-C6 时发现，在低温环境下系统依赖的 32 kHz 内部慢速 RC 振荡器可能无法正常振动，导致相关模块工作异常。请问这是该芯片时钟外设的已知缺陷吗？具体影响哪些晶圆版本？目前有什么推荐的规避措施或解决方案？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#CLK-8588"
+      ],
+      "ground_truth": "1. 故障机理：ESP32-C6 的 32 kHz 内部慢速 RC 振荡器（RC32K_CLK）在低温场景下可能无法正常振动，导致依赖该时钟的模块无法正常工作。\n2. 受影响版本：该问题影响 v0.0、v0.1 和 v0.2 所有已发布的晶圆版本。\n3. 规避措施：建议使用 136 kHz 内部慢速 RC 振荡器（RC_SLOW_CLK）作为替代时钟源，并参考关于通过 OTA 更改系统慢速时钟源的注意事项。\n4. 解决方案状态：目前暂无硬件修复计划。",
+      "key_points": [
+        "故障机理：ESP32-C6 的 32 kHz 内部慢速 RC 振荡器（RC32K_CLK）在低温场景下可能无法正常振动，导致依赖该时钟的模块无法正常工作。",
+        "受影响版本：该问题影响 v0.0、v0.1 和 v0.2 所有已发布的晶圆版本。",
+        "规避措施：建议使用 136 kHz 内部慢速 RC 振荡器（RC_SLOW_CLK）作为替代时钟源，并参考关于通过 OTA 更改系统慢速时钟源的注意事项。",
+        "解决方案状态：目前暂无硬件修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#CLK-8588",
+        "errata_id": "CLK-8588",
+        "family": "CLK",
+        "module": "时钟",
+        "chips_sharing_family": [
+          "ESP32",
+          "ESP32-H2"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "CC-019",
+      "category": "cross_chip_disambiguation",
+      "question": "在 ESP32-P4 芯片上使用 ECDSA_DS 外设进行安全启动验证时，发现系统会错误地接受 s 值为 0 或 n 的无效签名。请问该缺陷具体影响哪些晶圆版本？目前有什么规避措施或解决方案？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#ECDSA_DS-837"
+      ],
+      "ground_truth": "1. 故障机理：当提交带有无效 s 值（s=0 或 s=n）的签名进行验证时，ECDSA_DS 外设会错误地将此签名报告为有效（valid）。\n2. 受影响版本：晶圆版本 v0.0、v1.0 和 v1.3 均受此问题影响；v3.0、v3.1 及 v3.2 已修复或未受影响。\n3. 规避措施：建议使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动以规避此风险。\n4. 解决方案状态：目前暂无针对该硬件缺陷的修复计划。",
+      "key_points": [
+        "故障机理：当提交带有无效 s 值（s=0 或 s=n）的签名进行验证时，ECDSA_DS 外设会错误地将此签名报告为有效（valid）。",
+        "受影响版本：晶圆版本 v0.0、v1.0 和 v1.3 均受此问题影响；v3.0、v3.1 及 v3.2 已修复或未受影响。",
+        "规避措施：建议使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动以规避此风险。",
+        "解决方案状态：目前暂无针对该硬件缺陷的修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#ECDSA_DS-837",
+        "errata_id": "ECDSA_DS-837",
+        "family": "ECDSA_DS",
+        "module": "ECDSA_DS",
+        "chips_sharing_family": [
+          "ESP32-H2",
+          "ESP32-S31"
+        ],
+        "page_num": 13
+      }
+    },
+    {
+      "id": "CC-020",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-P4 的 I2C 通信时发现，当从机启用 non-FIFO 模式且主机进行分多次读操作时，无法正确读取数据。请问这是该芯片的已知缺陷吗？具体影响哪些晶圆版本？有没有临时的规避配置或寄存器设置方法？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#I2C-308"
+      ],
+      "ground_truth": "1. 故障机理：在启用 I2C 从机 non-FIFO 模式且主机执行分多次读操作时，主机无法正确读取从机数据。\n2. 受影响版本：ESP32-P4 的 v0.0、v1.0 和 v1.3 晶圆版本均受此问题影响（v3.0 及以上已修复）。\n3. 规避措施：需将从机的 I2C_FIFO_ADDR_CFG_EN 和 I2C_SLV_TX_AUTO_START_EN 配置为 1，并将 I2C_FIFO_PRT_EN 配置为 0。\n4. 访问限制：配置后主机必须使用特定的命令序列（RSTART -> WRITE addr -> RSTART -> WRITE addr -> READ NACK -> STOP），且每次读取仅限一个字节。",
+      "key_points": [
+        "故障机理：在启用 I2C 从机 non-FIFO 模式且主机执行分多次读操作时，主机无法正确读取从机数据。",
+        "受影响版本：ESP32-P4 的 v0.0、v1.0 和 v1.3 晶圆版本均受此问题影响（v3.0 及以上已修复）。",
+        "规避措施：需将从机的 I2C_FIFO_ADDR_CFG_EN 和 I2C_SLV_TX_AUTO_START_EN 配置为 1，并将 I2C_FIFO_PRT_EN 配置为 0。",
+        "访问限制：配置后主机必须使用特定的命令序列（RSTART -> WRITE addr -> RSTART -> WRITE addr -> READ NACK -> STOP），且每次读取仅限一个字节。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#I2C-308",
+        "errata_id": "I2C-308",
+        "family": "I2C",
+        "module": "I2C",
+        "chips_sharing_family": [
+          "ESP32-H2",
+          "ESP32-S2"
+        ],
+        "page_num": 6
+      }
+    },
+    {
+      "id": "CC-021",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S2 时发现，当系统从 Light-sleep 模式唤醒后，CPU 读取 RTC 电源域寄存器偶尔会出现数据错误。请问这是该芯片 RTC 模块的已知缺陷吗？具体影响哪些晶圆版本？有没有推荐的规避措施或官方修复方案？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#RTC-126"
+      ],
+      "ground_truth": "1. 故障机理：若在 Light-sleep 模式下关闭了 RTC 外设电源，唤醒后 CPU 读取 RTC 电源域寄存器会有一定概率出错。\n2. 受影响版本：该问题存在于 v0.0 和 v1.0 版本的 ESP32-S2 中。\n3. 规避措施：建议避免在 Light-sleep 模式下关闭 RTC 外设的电源，此操作不会额外增加功耗。\n4. 解决方案状态：目前暂无硬件修复计划。",
+      "key_points": [
+        "故障机理：若在 Light-sleep 模式下关闭了 RTC 外设电源，唤醒后 CPU 读取 RTC 电源域寄存器会有一定概率出错。",
+        "受影响版本：该问题存在于 v0.0 和 v1.0 版本的 ESP32-S2 中。",
+        "规避措施：建议避免在 Light-sleep 模式下关闭 RTC 外设的电源，此操作不会额外增加功耗。",
+        "解决方案状态：目前暂无硬件修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#RTC-126",
+        "errata_id": "RTC-126",
+        "family": "RTC",
+        "module": "RTC",
+        "chips_sharing_family": [
+          "ESP32",
+          "ESP32-S3"
+        ],
+        "page_num": 10
+      }
+    },
+    {
+      "id": "CC-022",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S3 时发现，当芯片处于 Light-sleep 或 Deep-sleep 模式并启用 ULP 或触摸传感器时，如果模拟电源配置为 BIAS_SLEEP = 0 且 PD_CUR = 1，芯片会发生不可逆损坏。请问这是 ESP32-S3 的已知缺陷吗？具体影响哪些晶圆版本？有没有推荐的规避措施或软件解决方案？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#ANALOG-160"
+      ],
+      "ground_truth": "1. 故障机理：在 ESP32-S3 上，若将模拟电源配置成 BIAS_SLEEP = 0 且 PD_CUR = 1，会对芯片造成不可逆的损坏，常见于 Light-sleep 或 Deep-sleep 模式下使用 ULP 和/或触摸传感器的场景。\n2. 受影响版本：该问题影响 ESP32-S3 的 v0.0、v0.1 和 v0.2 所有晶圆版本。\n3. 规避措施：建议通过软件禁止在休眠过程中出现上述配置组合；在 ESP-IDF v4.4.2+ 及 v5.0 及以上版本中，已通过避免使用该配置组合自动绕过此问题。",
+      "key_points": [
+        "故障机理：在 ESP32-S3 上，若将模拟电源配置成 BIAS_SLEEP = 0 且 PD_CUR = 1，会对芯片造成不可逆的损坏，常见于 Light-sleep 或 Deep-sleep 模式下使用 ULP 和/或触摸传感器的场景。",
+        "受影响版本：该问题影响 ESP32-S3 的 v0.0、v0.1 和 v0.2 所有晶圆版本。",
+        "规避措施：建议通过软件禁止在休眠过程中出现上述配置组合；在 ESP-IDF v4.4.2+ 及 v5.0 及以上版本中，已通过避免使用该配置组合自动绕过此问题。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#ANALOG-160",
+        "errata_id": "ANALOG-160",
+        "family": "ANALOG",
+        "module": "模拟电源",
+        "chips_sharing_family": [
+          "ESP32-P4"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "CC-023",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-H2 的 LEDC 外设时，将分辨率设置为最大值，发现无法输出 100% 占空比。请问这是该芯片的已知缺陷吗？具体影响哪些晶圆版本？有没有规避方法或解决方案？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#LEDC-253"
+      ],
+      "ground_truth": "1. 故障现象：当定时器选择使用最大占空分辨率时，LEDC 无法达到 100% 占空比；若强制将占空比设置成 2 MAX_DUTY_RES，将会影响内部占空校准。\n2. 受影响版本：晶圆版本 v0.0 和 v0.1 均受此问题影响。\n3. 规避措施：无变通方法（No workaround）。\n4. 解决方案：该问题已在芯片版本 v1.2 中修复。",
+      "key_points": [
+        "故障现象：当定时器选择使用最大占空分辨率时，LEDC 无法达到 100% 占空比；若强制将占空比设置成 2 MAX_DUTY_RES，将会影响内部占空校准。",
+        "受影响版本：晶圆版本 v0.0 和 v0.1 均受此问题影响。",
+        "规避措施：无变通方法（No workaround）。",
+        "解决方案：该问题已在芯片版本 v1.2 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#LEDC-253",
+        "errata_id": "LEDC-253",
+        "family": "LEDC",
+        "module": "LEDC",
+        "chips_sharing_family": [
+          "ESP32"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "CC-024",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-C6 时发现，当 RTC 看门狗定时器（RWDT）触发系统复位后，读取到的复位源代码似乎随机且不准确。请问这是 ESP32-C6 的已知缺陷吗？具体影响哪些芯片版本？目前有什么规避措施或解决方案？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#RES-7080"
+      ],
+      "ground_truth": "1. 故障现象：RTC 看门狗定时器 (RWDT) 触发的系统复位无法被正确记录，导致读取的复位源代码随机且可能有误。\n2. 受影响版本：仅影响晶圆版本 v0.0；v0.1 和 v0.2 版本不受影响（已修复）。\n3. 规避与解决：该问题无变通方法（Workaround），已在芯片版本 v0.1 中通过硬件修复解决。",
+      "key_points": [
+        "故障现象：RTC 看门狗定时器 (RWDT) 触发的系统复位无法被正确记录，导致读取的复位源代码随机且可能有误。",
+        "受影响版本：仅影响晶圆版本 v0.0；v0.1 和 v0.2 版本不受影响（已修复）。",
+        "规避与解决：该问题无变通方法（Workaround），已在芯片版本 v0.1 中通过硬件修复解决。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#RES-7080",
+        "errata_id": "RES-7080",
+        "family": "RESET",
+        "module": "复位",
+        "chips_sharing_family": [
+          "ESP32"
+        ],
+        "page_num": 10
+      }
+    },
+    {
+      "id": "CC-025",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S3 的触摸传感器时，发现前两次触发 TOUCH_SCAN_DONE_INT 中断后读取到的原始数据值是不确定的。请问这是该芯片的已知缺陷吗？具体影响哪些晶圆版本？有没有推荐的规避措施或官方修复计划？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#TOUCH-100"
+      ],
+      "ground_truth": "1. 故障现象：ESP32-S3 触摸传感器在触发前两次 TOUCH_SCAN_DONE_INT 中断时，读到的原始中断数据值不确定。\n2. 受影响版本：v0.0、v0.1、v0.2 版本的晶圆均受此问题影响。\n3. 规避措施：建议直接跳过前两次 TOUCH_SCAN_DONE_INT 中断，此后关闭该中断并不再使用。\n4. 解决方案状态：暂无修复计划。",
+      "key_points": [
+        "故障现象：ESP32-S3 触摸传感器在触发前两次 TOUCH_SCAN_DONE_INT 中断时，读到的原始中断数据值不确定。",
+        "受影响版本：v0.0、v0.1、v0.2 版本的晶圆均受此问题影响。",
+        "规避措施：建议直接跳过前两次 TOUCH_SCAN_DONE_INT 中断，此后关闭该中断并不再使用。",
+        "解决方案状态：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#TOUCH-100",
+        "errata_id": "TOUCH-100",
+        "family": "TOUCH",
+        "module": "触摸传感器",
+        "chips_sharing_family": [
+          "ESP32-S2"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "CC-026",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S3 时发现无法使用 USB-OTG Download 功能进行固件下载，检查发现相关 eFuse 位似乎被锁定。请问这是 ESP32-S3 的已知缺陷吗？具体影响哪些晶圆版本和批次？有没有规避方法或解决方案？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#USBOTG-4289"
+      ],
+      "ground_truth": "1. 故障机理：在特定批次的 ESP32-S3 中，eFuse 位 EFUSE_DIS_USB_OTG_DOWNLOAD_MODE (BLK0 B19[7]) 被默认置起且无法修改，导致 USB-OTG Download 功能不可用。\n2. 受影响范围：芯片版本 v0.0、v0.1 及 v0.2（部分批次）；具体对应 Date Code 为 2219 之前的芯片，或生产工单为 PW-2022-06-XXXX 之前的模组/开发板。\n3. 规避措施：可改用 USB-Serial-JTAG 接口进行固件下载。\n4. 解决方案：Date Code 为 2219 及之后的芯片，或生产工单为 PW-2022-06-XXXX 及之后的模组/开发板中，该 eFuse 位不再预烧写，开放给用户配置，从而恢复 USB-OTG Download 功能。",
+      "key_points": [
+        "故障机理：在特定批次的 ESP32-S3 中，eFuse 位 EFUSE_DIS_USB_OTG_DOWNLOAD_MODE (BLK0 B19[7]) 被默认置起且无法修改，导致 USB-OTG Download 功能不可用。",
+        "受影响范围：芯片版本 v0.0、v0.1 及 v0.2（部分批次）；具体对应 Date Code 为 2219 之前的芯片，或生产工单为 PW-2022-06-XXXX 之前的模组/开发板。",
+        "规避措施：可改用 USB-Serial-JTAG 接口进行固件下载。",
+        "解决方案：Date Code 为 2219 及之后的芯片，或生产工单为 PW-2022-06-XXXX 及之后的模组/开发板中，该 eFuse 位不再预烧写，开放给用户配置，从而恢复 USB-OTG Download 功能。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#USBOTG-4289",
+        "errata_id": "USBOTG-4289",
+        "family": "USB",
+        "module": "USB-OTG",
+        "chips_sharing_family": [
+          "ESP32-S2"
+        ],
+        "page_num": 10
+      }
+    },
+    {
+      "id": "CC-027",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-H2 的 SAR ADC 时发现采集数据的低四位精度似乎有问题，请问这是该芯片的已知缺陷吗？具体影响哪些晶圆版本，有没有什么规避措施或解决方案？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#ADC-1477"
+      ],
+      "ground_truth": "1. 故障现象为 SAR ADC 数据位的低四位缺失，导致对应位的精度缺失。\n2. 受影响版本为 v0.0 和 v0.1，v1.2 版本已修复。\n3. 无变通方法（规避措施）。\n4. 解决方案是升级至芯片版本 v1.2。",
+      "key_points": [
+        "故障现象为 SAR ADC 数据位的低四位缺失，导致对应位的精度缺失。",
+        "受影响版本为 v0.0 和 v0.1，v1.2 版本已修复。",
+        "无变通方法（规避措施）。",
+        "解决方案是升级至芯片版本 v1.2。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#ADC-1477",
+        "errata_id": "ADC-1477",
+        "family": "ADC",
+        "module": "SAR ADC",
+        "chips_sharing_family": [
+          "ESP32-C3",
+          "ESP32-C6",
+          "ESP32-S2",
+          "ESP32-S3"
+        ],
+        "page_num": 10
+      }
+    },
+    {
+      "id": "CC-028",
+      "category": "cross_chip_disambiguation",
+      "question": "在 ESP32-C3 芯片上调试 RISC-V CPU 时，发现执行非对齐内存访问（如从 Flash/ROM 拷贝数据到 RAM）且涉及不同 PMP/PMA 权限区域时，偶尔会触发 Load access fault (异常代码 5)。请问这是已知缺陷吗？影响哪些晶圆版本？有没有推荐的规避措施或软件修复方案？",
+      "target_chips": [
+        "ESP32-C3"
+      ],
+      "expected_parent_ids": [
+        "esp32-c3_errata#CPU-863"
+      ],
+      "ground_truth": "1. 故障机理：当非对齐 load 指令跨越字边界被拆分为两次传输时，由于时序对齐问题，第二次传输可能错误地按照后续 store 指令的访问权限进行检查，而非 load 的权限，从而在 PMP/PMA 配置不同的情况下触发异常。\n2. 受影响版本：该缺陷存在于 ESP32-C3 的所有已发布晶圆版本中，包括 v0.0, v0.1, v0.2, v0.3, v0.4 和 v1.1。\n3. 规避措施：可在非对齐 load 与随后的 store 之间插入 nop 指令；或使用支持 --fix-esp-pmp-misalign 选项的链接器自动插入 nop；或在内存拷贝时仅对首尾非对齐字使用非对齐访问，中间部分使用对齐访问；或确保相关存储器区域具有相同的 PMP/PMA 权限。\n4. 解决方案状态：目前暂无硬件层面的修复计划，需依赖软件变通方法解决。",
+      "key_points": [
+        "故障机理：当非对齐 load 指令跨越字边界被拆分为两次传输时，由于时序对齐问题，第二次传输可能错误地按照后续 store 指令的访问权限进行检查，而非 load 的权限，从而在 PMP/PMA 配置不同的情况下触发异常。",
+        "受影响版本：该缺陷存在于 ESP32-C3 的所有已发布晶圆版本中，包括 v0.0, v0.1, v0.2, v0.3, v0.4 和 v1.1。",
+        "规避措施：可在非对齐 load 与随后的 store 之间插入 nop 指令；或使用支持 --fix-esp-pmp-misalign 选项的链接器自动插入 nop；或在内存拷贝时仅对首尾非对齐字使用非对齐访问，中间部分使用对齐访问；或确保相关存储器区域具有相同的 PMP/PMA 权限。",
+        "解决方案状态：目前暂无硬件层面的修复计划，需依赖软件变通方法解决。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c3_errata#CPU-863",
+        "errata_id": "CPU-863",
+        "family": "CPU",
+        "module": "RISC-V CPU",
+        "chips_sharing_family": [
+          "ESP32",
+          "ESP32-C2",
+          "ESP32-C6",
+          "ESP32-H2"
+        ],
+        "page_num": 7
+      }
+    },
+    {
+      "id": "CC-029",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-P4 的 RMT 外设时，发现启用持续发送模式后，通道停止传输时的空闲信号电平不符合预期，似乎没有由结束标志中的 level 段决定。请问这是 ESP32-P4 RMT 模块的已知缺陷吗？具体影响哪些晶圆版本？在软件或硬件层面有什么规避措施？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#RMT-176"
+      ],
+      "ground_truth": "1. 故障机理：在持续发送模式下，RMT 通道停止数据传输后，空闲状态的信号电平不由结束标志中的 level 段决定，而是由回卷数据携带的电平决定，导致最终电平不确定。\n2. 受影响版本：该问题存在于 ESP32-P4 的 v0.0、v1.0 和 v1.3 晶圆版本中；v3.0 及更高版本已修复。\n3. 规避措施：建议置位寄存器 RMT_IDLE_OUT_EN_CHn，从而仅使用寄存器来控制空闲状态的信号电平。\n4. 软件支持：从首个支持持续发送模式的 ESP-IDF v5.2 版本开始，已自动绕过该问题，强制空闲状态信号电平由寄存器控制。",
+      "key_points": [
+        "故障机理：在持续发送模式下，RMT 通道停止数据传输后，空闲状态的信号电平不由结束标志中的 level 段决定，而是由回卷数据携带的电平决定，导致最终电平不确定。",
+        "受影响版本：该问题存在于 ESP32-P4 的 v0.0、v1.0 和 v1.3 晶圆版本中；v3.0 及更高版本已修复。",
+        "规避措施：建议置位寄存器 RMT_IDLE_OUT_EN_CHn，从而仅使用寄存器来控制空闲状态的信号电平。",
+        "软件支持：从首个支持持续发送模式的 ESP-IDF v5.2 版本开始，已自动绕过该问题，强制空闲状态信号电平由寄存器控制。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#RMT-176",
+        "errata_id": "RMT-176",
+        "family": "RMT",
+        "module": "RMT",
+        "chips_sharing_family": [
+          "ESP32-C6",
+          "ESP32-H2",
+          "ESP32-S3"
+        ],
+        "page_num": 6
+      }
+    },
+    {
+      "id": "CC-030",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S2 时发现，当启用 SPI auto suspend 功能并在 Memory SPI 擦写 Flash 期间发生 Cache 请求时，如果此时系统复位重启，设备会卡死无法继续运行。请问这是 ESP32-S2 的已知缺陷吗？具体影响哪些芯片版本？有没有临时的规避方法或最终解决方案？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#SPI-106"
+      ],
+      "ground_truth": "1. 故障机理：开启 auto suspend 后，Memory SPI 在发送 SUSPEND (0x75) 命令后、发送 RESUME (0x7A) 命令前若发生系统复位，状态机将无法恢复导致系统卡死。\n2. 受影响版本：仅影响晶圆版本 v0.0，v1.0 及后续版本已修复该问题。\n3. 规避措施：禁用 SPI 的 auto suspend 功能。\n4. 解决方案：升级使用 v1.0 版本的芯片。",
+      "key_points": [
+        "故障机理：开启 auto suspend 后，Memory SPI 在发送 SUSPEND (0x75) 命令后、发送 RESUME (0x7A) 命令前若发生系统复位，状态机将无法恢复导致系统卡死。",
+        "受影响版本：仅影响晶圆版本 v0.0，v1.0 及后续版本已修复该问题。",
+        "规避措施：禁用 SPI 的 auto suspend 功能。",
+        "解决方案：升级使用 v1.0 版本的芯片。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#SPI-106",
+        "errata_id": "SPI-106",
+        "family": "SPI",
+        "module": "SPI",
+        "chips_sharing_family": [
+          "ESP32-C6",
+          "ESP32-H2",
+          "ESP32-S31"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "CC-031",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-H2 时发现，依赖 RC_FAST_CLK 的外设时序异常，怀疑是时钟源频率不准。请问 ESP32-H2 的时钟模块是否存在关于 RC_FAST_CLK 无法校准的已知缺陷？该问题影响哪些晶圆版本，以及有什么规避或解决方案？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#CLK-6996"
+      ],
+      "ground_truth": "1. 故障机理：ESP32-H2 芯片的 RC_FAST_CLK 时钟源频率过于接近参考时钟 (32 MHz XTAL_CLK)，导致无法校准，用户无法获取其准确频率，进而影响对频率精度要求较高的外设。\n2. 受影响版本：v0.0 和 v0.1 版本的晶圆存在此问题。\n3. 规避措施：建议使用 RC_FAST_CLK 之外的其他时钟源。\n4. 解决方案：该问题已在芯片版本 v1.2 中修复。",
+      "key_points": [
+        "故障机理：ESP32-H2 芯片的 RC_FAST_CLK 时钟源频率过于接近参考时钟 (32 MHz XTAL_CLK)，导致无法校准，用户无法获取其准确频率，进而影响对频率精度要求较高的外设。",
+        "受影响版本：v0.0 和 v0.1 版本的晶圆存在此问题。",
+        "规避措施：建议使用 RC_FAST_CLK 之外的其他时钟源。",
+        "解决方案：该问题已在芯片版本 v1.2 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#CLK-6996",
+        "errata_id": "CLK-6996",
+        "family": "CLK",
+        "module": "时钟",
+        "chips_sharing_family": [
+          "ESP32",
+          "ESP32-C6"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "CC-032",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S31 芯片时，发现 ECDSA_DS 外设对某些边界值的签名验证结果异常。具体现象是：当提交 r=0、r=n、s=0 或 s=n 这类无效签名值进行消息和公钥验证时，硬件却返回 'valid'。请问这是 ESP32-S31 的已知缺陷吗？影响哪些晶圆版本？目前有什么规避措施？",
+      "target_chips": [
+        "ESP32-S31"
+      ],
+      "expected_parent_ids": [
+        "esp32-s31_errata#ECDSA_DS-836"
+      ],
+      "ground_truth": "1. 故障机理：ECDSA_DS 外设会错误地将带有无效 r 和 s 值（即 r = 0 或 n，s = 0 或 n）的签名报告为 \"valid\"。\n2. 受影响版本：该问题仅影响 v0.0 版本的晶圆。\n3. 规避措施：建议使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。\n4. 解决方案：预计将在下个芯片版本中修复。",
+      "key_points": [
+        "故障机理：ECDSA_DS 外设会错误地将带有无效 r 和 s 值（即 r = 0 或 n，s = 0 或 n）的签名报告为 \"valid\"。",
+        "受影响版本：该问题仅影响 v0.0 版本的晶圆。",
+        "规避措施：建议使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。",
+        "解决方案：预计将在下个芯片版本中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s31_errata#ECDSA_DS-836",
+        "errata_id": "ECDSA_DS-836",
+        "family": "ECDSA_DS",
+        "module": "ECDSA_DS",
+        "chips_sharing_family": [
+          "ESP32-H2",
+          "ESP32-P4"
+        ],
+        "page_num": 8
+      }
+    },
+    {
+      "id": "CC-033",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S2 时发现，当环境温度降至 -40 °C 时，芯片在唤醒过程中会意外重启。经排查怀疑与 RTC I2C 外设有关，请问这是该芯片的已知缺陷吗？具体影响哪些晶圆版本？目前有什么规避措施或解决方案？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#I2C-97"
+      ],
+      "ground_truth": "1. 故障机理：在 -40 °C 低温条件下，RTC_I2C_RESET 下降沿会触发复位，导致芯片在唤醒过程中发生重启。\n2. 受影响版本：仅 v0.0 版本晶圆受影响，v1.0 版本已修复此问题。\n3. 规避措施：无官方变通方法（Workaround）。\n4. 解决方案：升级至 v1.0 或更高版本的芯片即可解决。",
+      "key_points": [
+        "故障机理：在 -40 °C 低温条件下，RTC_I2C_RESET 下降沿会触发复位，导致芯片在唤醒过程中发生重启。",
+        "受影响版本：仅 v0.0 版本晶圆受影响，v1.0 版本已修复此问题。",
+        "规避措施：无官方变通方法（Workaround）。",
+        "解决方案：升级至 v1.0 或更高版本的芯片即可解决。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#I2C-97",
+        "errata_id": "I2C-97",
+        "family": "I2C",
+        "module": "RTC I2C",
+        "chips_sharing_family": [
+          "ESP32-H2",
+          "ESP32-P4"
+        ],
+        "page_num": 8
+      }
+    },
+    {
+      "id": "CC-034",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32-S3 时发现，当配置为在 Light-sleep 模式下关闭 RTC 外设电源后，唤醒过程中 CPU 读取 RTC 电源域寄存器偶尔会出现数据错误。请问这是 ESP32-S3 的已知硬件缺陷吗？具体影响哪些晶圆版本？有没有推荐的软件规避方案或固件更新策略？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#RTC-126"
+      ],
+      "ground_truth": "1. 故障机理：若在 Light-sleep 模式下关闭 RTC 外设电源，唤醒后 CPU 读取 RTC 电源域寄存器会有一定概率出错。\n2. 受影响版本：ESP32-S3 的 v0.0、v0.1 和 v0.2 晶圆版本均受此问题影响。\n3. 规避措施：建议避免在 Light-sleep 模式下关闭 RTC 外设电源（此举不影响功耗）；或在 ESP-IDF v4.4 及以上版本中利用其自动绕过机制解决该问题。",
+      "key_points": [
+        "故障机理：若在 Light-sleep 模式下关闭 RTC 外设电源，唤醒后 CPU 读取 RTC 电源域寄存器会有一定概率出错。",
+        "受影响版本：ESP32-S3 的 v0.0、v0.1 和 v0.2 晶圆版本均受此问题影响。",
+        "规避措施：建议避免在 Light-sleep 模式下关闭 RTC 外设电源（此举不影响功耗）；或在 ESP-IDF v4.4 及以上版本中利用其自动绕过机制解决该问题。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#RTC-126",
+        "errata_id": "RTC-126",
+        "family": "RTC",
+        "module": "RTC",
+        "chips_sharing_family": [
+          "ESP32",
+          "ESP32-S2"
+        ],
+        "page_num": 8
+      }
+    },
+    {
+      "id": "CC-035",
+      "category": "cross_chip_disambiguation",
+      "question": "我在调试 ESP32 时发现，芯片在上电或从 Deep-sleep 唤醒后，偶尔会随机触发一次看门狗复位。请问这是 ESP32 的已知缺陷吗？具体影响哪些晶圆版本？有没有办法通过软件规避这个问题？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#RES-3.1"
+      ],
+      "ground_truth": "1. 故障现象：ESP32 芯片上电或 Deep-sleep 醒来后，会随机发生一次看门狗复位。\n2. 受影响版本：仅 v0.0 版本受影响；v1.0、v1.1、v3.0、v3.1 版本已修复或不复现。\n3. Deep-sleep 规避方案：在 RTC fast memory 中执行一段程序，先将 DPORT_PRO_CACHE_CTRL1_REG 寄存器的 PRO_CACHE_MMU_IA_CLR 比特置 1，再清零，以清除 cache MMU 非法访问标志从而绕过复位。\n4. 上电场景说明：芯片上电时的看门狗复位无法通过软件绕过，但复位后 ESP32 可正常启动。",
+      "key_points": [
+        "故障现象：ESP32 芯片上电或 Deep-sleep 醒来后，会随机发生一次看门狗复位。",
+        "受影响版本：仅 v0.0 版本受影响；v1.0、v1.1、v3.0、v3.1 版本已修复或不复现。",
+        "Deep-sleep 规避方案：在 RTC fast memory 中执行一段程序，先将 DPORT_PRO_CACHE_CTRL1_REG 寄存器的 PRO_CACHE_MMU_IA_CLR 比特置 1，再清零，以清除 cache MMU 非法访问标志从而绕过复位。",
+        "上电场景说明：芯片上电时的看门狗复位无法通过软件绕过，但复位后 ESP32 可正常启动。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#RES-3.1",
+        "errata_id": "RES-3.1",
+        "family": "RESET",
+        "module": "复位",
+        "chips_sharing_family": [
+          "ESP32-C6"
+        ],
+        "page_num": 18
+      }
+    },
+    {
+      "id": "SR-001",
+      "category": "silicon_revision_matrix",
+      "question": "在乐鑫 ESP32 芯片的晶圆版本 v0.0 中，勘误项 WDT-3.15（特定条件下出现 live lock 导致中断看门狗错误）的状态是“已修复”还是“受影响”？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#WDT-3.15",
+        "esp32_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32 v0.0 芯片不受该勘误影响（未受影响或已修复）：WDT-3.15（ESP32 芯片特定条件下会出现 live lock 导致中断看门狗错误）\n2. 该勘误受影响的晶圆版本为 v3.0, v3.1\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32 v0.0 芯片不受该勘误影响（未受影响或已修复）：WDT-3.15（ESP32 芯片特定条件下会出现 live lock 导致中断看门狗错误）",
+        "该勘误受影响的晶圆版本为 v3.0, v3.1",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#WDT-3.15",
+        "errata_id": "WDT-3.15",
+        "version": "v0.0",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 21
+      }
+    },
+    {
+      "id": "SR-002",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32 芯片的晶圆版本 v1.0 中，是否存在“CPU 读取中断寄存器信息时可能导致发送中断信号丢失”的问题？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#TWAI-3.13.4",
+        "esp32_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32 v1.0 芯片受该勘误影响：TWAI-3.13.4（CPU 读取中断寄存器信息时可能导致发送中断信号丢失）\n2. 该勘误受影响的晶圆版本为 v0.0, v1.0, v1.1, v3.0, v3.1\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32 v1.0 芯片受该勘误影响：TWAI-3.13.4（CPU 读取中断寄存器信息时可能导致发送中断信号丢失）",
+        "该勘误受影响的晶圆版本为 v0.0, v1.0, v1.1, v3.0, v3.1",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#TWAI-3.13.4",
+        "errata_id": "TWAI-3.13.4",
+        "version": "v1.0",
+        "status": "是",
+        "include_code": false,
+        "page_num": 24
+      }
+    },
+    {
+      "id": "SR-003",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-C2 芯片的晶圆版本 v1.2 中，勘误 XTAL-5948（40 MHz 晶振无法工作）的状态是已修复还是未修复？",
+      "target_chips": [
+        "ESP32-C2"
+      ],
+      "expected_parent_ids": [
+        "esp32-c2_errata#XTAL-5948",
+        "esp32-c2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C2 v1.2 芯片不受该勘误影响（未受影响或已修复）：XTAL-5948（40 MHz 晶振无法工作）\n2. 该勘误受影响的晶圆版本为 v0.0, v1.0\n3. 官方解决方案：已在芯片版本 v1.1 中修复，可以同时支持 26 MHz 和 40 MHz 晶振。",
+      "key_points": [
+        "ESP32-C2 v1.2 芯片不受该勘误影响（未受影响或已修复）：XTAL-5948（40 MHz 晶振无法工作）",
+        "该勘误受影响的晶圆版本为 v0.0, v1.0",
+        "官方解决方案：已在芯片版本 v1.1 中修复，可以同时支持 26 MHz 和 40 MHz 晶振。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c2_errata#XTAL-5948",
+        "errata_id": "XTAL-5948",
+        "version": "v1.2",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 8
+      }
+    },
+    {
+      "id": "SR-004",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-C2 芯片的 v1.0 晶圆版本中，是否存在因非对齐内存访问可能触发异常的问题？",
+      "target_chips": [
+        "ESP32-C2"
+      ],
+      "expected_parent_ids": [
+        "esp32-c2_errata#CPU-863",
+        "esp32-c2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C2 v1.0 芯片受该勘误影响：CPU-863（非对齐内存访问可能触发异常）\n2. 该勘误受影响的晶圆版本为 v0.0, v1.0, v1.1, v1.2, v2.0\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-C2 v1.0 芯片受该勘误影响：CPU-863（非对齐内存访问可能触发异常）",
+        "该勘误受影响的晶圆版本为 v0.0, v1.0, v1.1, v1.2, v2.0",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c2_errata#CPU-863",
+        "errata_id": "CPU-863",
+        "version": "v1.0",
+        "status": "是",
+        "include_code": false,
+        "page_num": 7
+      }
+    },
+    {
+      "id": "SR-005",
+      "category": "silicon_revision_matrix",
+      "question": "在乐鑫 ESP32-C6 芯片的晶圆版本 v0.2 中，勘误编号 ADC-1477「SAR ADC低四位精度缺失」的状态是已修复还是未修复？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#ADC-1477",
+        "esp32-c6_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C6 v0.2 芯片不受该勘误影响（未受影响或已修复）：ADC-1477（SAR ADC低四位精度缺失）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1\n3. 官方解决方案：已在芯片版本 v0.2 中修复。",
+      "key_points": [
+        "ESP32-C6 v0.2 芯片不受该勘误影响（未受影响或已修复）：ADC-1477（SAR ADC低四位精度缺失）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1",
+        "官方解决方案：已在芯片版本 v0.2 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#ADC-1477",
+        "errata_id": "ADC-1477",
+        "version": "v0.2",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 12
+      }
+    },
+    {
+      "id": "SR-006",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-C3 芯片的 v0.1 晶圆版本中，若出现 SAR ADC 重启后在 DMA 连续转换模式下无法采集到足够数据的现象，该版本是否受此问题影响？",
+      "target_chips": [
+        "ESP32-C3"
+      ],
+      "expected_parent_ids": [
+        "esp32-c3_errata#ADC-270",
+        "esp32-c3_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C3 v0.1 芯片受该勘误影响：ADC-270（SAR ADC 重启后在 DMA 连续转换模式下无法采集到足够数据）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2, v0.3, v0.4, v1.1\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-C3 v0.1 芯片受该勘误影响：ADC-270（SAR ADC 重启后在 DMA 连续转换模式下无法采集到足够数据）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2, v0.3, v0.4, v1.1",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c3_errata#ADC-270",
+        "errata_id": "ADC-270",
+        "version": "v0.1",
+        "status": "是",
+        "include_code": false,
+        "page_num": 8
+      }
+    },
+    {
+      "id": "SR-007",
+      "category": "silicon_revision_matrix",
+      "question": "在乐鑫 ESP32-H2 芯片的 v1.2 晶圆版本中，勘误编号 ECDSA_DS-837（ECDSA_DS 异常接受无效 s 值签名）的状态是“已修复”还是“受影响”？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#ECDSA_DS-837",
+        "esp32-h2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-H2 v1.2 芯片不受该勘误影响（未受影响或已修复）：ECDSA_DS-837（ECDSA_DS 异常接受无效 s 值签名）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-H2 v1.2 芯片不受该勘误影响（未受影响或已修复）：ECDSA_DS-837（ECDSA_DS 异常接受无效 s 值签名）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#ECDSA_DS-837",
+        "errata_id": "ECDSA_DS-837",
+        "version": "v1.2",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 14
+      }
+    },
+    {
+      "id": "SR-008",
+      "category": "silicon_revision_matrix",
+      "question": "对于 ESP32-C6 芯片的 v0.0 晶圆版本，是否存在“32 kHz 内部慢速 RC振荡器可能无法正常振动”的问题？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#CLK-8588",
+        "esp32-c6_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C6 v0.0 芯片受该勘误影响：CLK-8588（32 kHz 内部慢速 RC振荡器可能无法正常振动）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-C6 v0.0 芯片受该勘误影响：CLK-8588（32 kHz 内部慢速 RC振荡器可能无法正常振动）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#CLK-8588",
+        "errata_id": "CLK-8588",
+        "version": "v0.0",
+        "status": "是",
+        "include_code": false,
+        "page_num": 9
+      }
+    },
+    {
+      "id": "SR-009",
+      "category": "silicon_revision_matrix",
+      "question": "在乐鑫 ESP32-P4 芯片的 v3.2 晶圆版本中，勘误 ECDSA_DS-837（ECDSA_DS 异常接受无效 s 值签名）的状态是已修复还是仍受影响？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#ECDSA_DS-837",
+        "esp32-p4_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-P4 v3.2 芯片不受该勘误影响（未受影响或已修复）：ECDSA_DS-837（ECDSA_DS 异常接受无效 s 值签名）\n2. 该勘误受影响的晶圆版本为 v0.0, v1.0, v1.3\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-P4 v3.2 芯片不受该勘误影响（未受影响或已修复）：ECDSA_DS-837（ECDSA_DS 异常接受无效 s 值签名）",
+        "该勘误受影响的晶圆版本为 v0.0, v1.0, v1.3",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#ECDSA_DS-837",
+        "errata_id": "ECDSA_DS-837",
+        "version": "v3.2",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 13
+      }
+    },
+    {
+      "id": "SR-010",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-H2 芯片的 v0.0 晶圆版本中，是否存在涉及时间分析攻击的安全漏洞？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#ECC-11400",
+        "esp32-h2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-H2 v0.0 芯片受该勘误影响：ECC-11400（涉及时间分析攻击的安全漏洞）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1\n3. 官方解决方案：已在芯片版本 v1.2 中修复。芯片版本 v1.2 中引入恒时恒功耗模式。ECC 加速器在每次进行点乘计算时均会消耗相同的时间，消耗相同的功耗。",
+      "key_points": [
+        "ESP32-H2 v0.0 芯片受该勘误影响：ECC-11400（涉及时间分析攻击的安全漏洞）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1",
+        "官方解决方案：已在芯片版本 v1.2 中修复。芯片版本 v1.2 中引入恒时恒功耗模式。ECC 加速器在每次进行点乘计算时均会消耗相同的时间，消耗相同的功耗。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#ECC-11400",
+        "errata_id": "ECC-11400",
+        "version": "v0.0",
+        "status": "是",
+        "include_code": false,
+        "page_num": 13
+      }
+    },
+    {
+      "id": "SR-011",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-S2 芯片的晶圆版本 v1.0 中，勘误项 SPI-106（SPI 自动暂停后软件重启卡住）的状态是已修复还是未修复？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#SPI-106",
+        "esp32-s2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-S2 v1.0 芯片不受该勘误影响（未受影响或已修复）：SPI-106（SPI 自动暂停后软件重启卡住）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：已在芯片版本 v1.0 中修复。",
+      "key_points": [
+        "ESP32-S2 v1.0 芯片不受该勘误影响（未受影响或已修复）：SPI-106（SPI 自动暂停后软件重启卡住）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：已在芯片版本 v1.0 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#SPI-106",
+        "errata_id": "SPI-106",
+        "version": "v1.0",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 9
+      }
+    },
+    {
+      "id": "SR-012",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-P4 芯片的 v3.0 晶圆版本中，是否存在因 ROM 中安全启动缓冲区地址错误而导致验证失败的问题？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#ROM-764",
+        "esp32-p4_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-P4 v3.0 芯片受该勘误影响：ROM-764（ROM 中安全启动缓冲区地址错误导致验证失败）\n2. 该勘误受影响的晶圆版本为 v3.0\n3. 官方解决方案：已在芯片版本 v3.1 中修复。",
+      "key_points": [
+        "ESP32-P4 v3.0 芯片受该勘误影响：ROM-764（ROM 中安全启动缓冲区地址错误导致验证失败）",
+        "该勘误受影响的晶圆版本为 v3.0",
+        "官方解决方案：已在芯片版本 v3.1 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#ROM-764",
+        "errata_id": "ROM-764",
+        "version": "v3.0",
+        "status": "是",
+        "include_code": false,
+        "page_num": 9
+      }
+    },
+    {
+      "id": "SR-013",
+      "category": "silicon_revision_matrix",
+      "question": "在乐鑫 ESP32 芯片的晶圆版本 v3.0 中，勘误编号 CPU-3.5「CPU频率切换导致系统卡顿」是否已修复？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#CPU-3.5",
+        "esp32_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32 v3.0 芯片不受该勘误影响（未受影响或已修复）：CPU-3.5（CPU频率切换导致系统卡顿）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：已在芯片版本 v1.0 中修复。",
+      "key_points": [
+        "ESP32 v3.0 芯片不受该勘误影响（未受影响或已修复）：CPU-3.5（CPU频率切换导致系统卡顿）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：已在芯片版本 v1.0 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#CPU-3.5",
+        "errata_id": "CPU-3.5",
+        "version": "v3.0",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 10
+      }
+    },
+    {
+      "id": "SR-014",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-S2 芯片的 v0.0 晶圆版本中，是否存在 SAR ADC 的位 1 不反转的问题？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#ADC-112",
+        "esp32-s2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-S2 v0.0 芯片受该勘误影响：ADC-112（SAR ADC 的位 1 不反转）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：已在芯片版本 v1.0 中修复。版本 v1.0 中 SAR ADC 的有效精度由 13 位改为 12 位，位 0 失效，有效位为位 1 ￿ 位 12。",
+      "key_points": [
+        "ESP32-S2 v0.0 芯片受该勘误影响：ADC-112（SAR ADC 的位 1 不反转）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：已在芯片版本 v1.0 中修复。版本 v1.0 中 SAR ADC 的有效精度由 13 位改为 12 位，位 0 失效，有效位为位 1 ￿ 位 12。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#ADC-112",
+        "errata_id": "ADC-112",
+        "version": "v0.0",
+        "status": "是",
+        "include_code": false,
+        "page_num": 10
+      }
+    },
+    {
+      "id": "SR-015",
+      "category": "silicon_revision_matrix",
+      "question": "在乐鑫 ESP32-C6 芯片的 v0.2 晶圆版本中，勘误 RES-7080（RTC看门狗定时器触发的系统复位记录错误）的状态是已修复还是未修复？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#RES-7080",
+        "esp32-c6_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C6 v0.2 芯片不受该勘误影响（未受影响或已修复）：RES-7080（RTC看门狗定时器触发的系统复位记录错误）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：已在芯片版本 v0.1 中修复。",
+      "key_points": [
+        "ESP32-C6 v0.2 芯片不受该勘误影响（未受影响或已修复）：RES-7080（RTC看门狗定时器触发的系统复位记录错误）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：已在芯片版本 v0.1 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#RES-7080",
+        "errata_id": "RES-7080",
+        "version": "v0.2",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 10
+      }
+    },
+    {
+      "id": "SR-016",
+      "category": "silicon_revision_matrix",
+      "question": "对于 ESP32-S3 芯片的 v0.2 晶圆版本，用户是否可能遇到无法使用 USB-OTG Download 下载功能的问题？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#USBOTG-4289",
+        "esp32-s3_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-S3 v0.2 芯片受该勘误影响（仅部分批次）：USBOTG-4289（用户无法使用 USB-OTG Download 下载功能）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2\n3. 官方解决方案：该问题已在芯片版本 v0.2 的部分批次中修复。",
+      "key_points": [
+        "ESP32-S3 v0.2 芯片受该勘误影响（仅部分批次）：USBOTG-4289（用户无法使用 USB-OTG Download 下载功能）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2",
+        "官方解决方案：该问题已在芯片版本 v0.2 的部分批次中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#USBOTG-4289",
+        "errata_id": "USBOTG-4289",
+        "version": "v0.2",
+        "status": "是（部分批次）",
+        "include_code": false,
+        "page_num": 10
+      }
+    },
+    {
+      "id": "SR-017",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-S31 芯片的 v0.0 晶圆版本中，勘误 SPI-855（1.8 V VDD_SPI 条件下无法从 flash 启动）是否已修复？",
+      "target_chips": [
+        "ESP32-S31"
+      ],
+      "expected_parent_ids": [
+        "esp32-s31_errata#SPI-855",
+        "esp32-s31_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-S31 v0.0 芯片受该勘误影响：SPI-855（1.8 V VDD_SPI 条件下无法从 flash 启动）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：预计将在下个芯片版本中修复。",
+      "key_points": [
+        "ESP32-S31 v0.0 芯片受该勘误影响：SPI-855（1.8 V VDD_SPI 条件下无法从 flash 启动）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：预计将在下个芯片版本中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s31_errata#SPI-855",
+        "errata_id": "SPI-855",
+        "version": "v0.0",
+        "status": "是",
+        "include_code": true,
+        "page_num": 7
+      }
+    },
+    {
+      "id": "SR-018",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32 芯片的 v3.1 晶圆版本中，当一些 RTC 外设的电源打开时，GPIO36 和 GPIO39 的数字输入会被拉低约 80 ns，该版本是否受此问题影响？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#GPIO-3.11",
+        "esp32_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32 v3.1 芯片受该勘误影响：GPIO-3.11（当一些 RTC 外设的电源打开时，GPIO36 和 GPIO39 的数字输入会被拉低约 80 ns）\n2. 该勘误受影响的晶圆版本为 v0.0, v1.0, v1.1, v3.0, v3.1\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32 v3.1 芯片受该勘误影响：GPIO-3.11（当一些 RTC 外设的电源打开时，GPIO36 和 GPIO39 的数字输入会被拉低约 80 ns）",
+        "该勘误受影响的晶圆版本为 v0.0, v1.0, v1.1, v3.0, v3.1",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#GPIO-3.11",
+        "errata_id": "GPIO-3.11",
+        "version": "v3.1",
+        "status": "是",
+        "include_code": false,
+        "page_num": 17
+      }
+    },
+    {
+      "id": "SR-019",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-S2 芯片的晶圆版本 v1.0 中，勘误 I2C-97（低温条件下 RTC_I2C_RESET 下降沿触发复位）的状态是已修复还是未修复？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#I2C-97",
+        "esp32-s2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-S2 v1.0 芯片不受该勘误影响（未受影响或已修复）：I2C-97（低温条件下RTC_I2C_RESET下降沿触发复位）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：已在芯片版本 v1.0 中修复。",
+      "key_points": [
+        "ESP32-S2 v1.0 芯片不受该勘误影响（未受影响或已修复）：I2C-97（低温条件下RTC_I2C_RESET下降沿触发复位）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：已在芯片版本 v1.0 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#I2C-97",
+        "errata_id": "I2C-97",
+        "version": "v1.0",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 8
+      }
+    },
+    {
+      "id": "SR-020",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32 芯片的 v3.0 晶圆版本中，欠压复位功能无法工作的问题是否已修复？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#RES-3.4",
+        "esp32_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32 v3.0 芯片不受该勘误影响（未受影响或已修复）：RES-3.4（欠压复位功能无法工作）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：已在芯片版本 v1.0 中修复。",
+      "key_points": [
+        "ESP32 v3.0 芯片不受该勘误影响（未受影响或已修复）：RES-3.4（欠压复位功能无法工作）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：已在芯片版本 v1.0 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#RES-3.4",
+        "errata_id": "RES-3.4",
+        "version": "v3.0",
+        "status": "否/已修复",
+        "include_code": false,
+        "page_num": 18
+      }
+    },
+    {
+      "id": "SR-021",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-C3 芯片的 v0.0 晶圆版本中，勘误 ADC-183（SAR ADC2 的数字控制器 (DMA) 无法工作）是否已修复？",
+      "target_chips": [
+        "ESP32-C3"
+      ],
+      "expected_parent_ids": [
+        "esp32-c3_errata#ADC-183",
+        "esp32-c3_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C3 v0.0 芯片受该勘误影响：ADC-183（SAR ADC2 的数字控制器 (DMA) 无法工作）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2, v0.3, v0.4, v1.1\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-C3 v0.0 芯片受该勘误影响：ADC-183（SAR ADC2 的数字控制器 (DMA) 无法工作）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2, v0.3, v0.4, v1.1",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c3_errata#ADC-183",
+        "errata_id": "ADC-183",
+        "version": "v0.0",
+        "status": "是",
+        "include_code": true,
+        "page_num": 8
+      }
+    },
+    {
+      "id": "SR-022",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-C6 芯片的 v0.2 晶圆版本中，针对“SAR ADC访问GDMA时可能出现数据重复”这一故障现象，该版本是否受此问题影响或已修复？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#ADC-305",
+        "esp32-c6_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C6 v0.2 芯片不受该勘误影响（未受影响或已修复）：ADC-305（SAR ADC访问GDMA时可能出现数据重复）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1\n3. 官方解决方案：已在芯片版本 v0.2 中修复。",
+      "key_points": [
+        "ESP32-C6 v0.2 芯片不受该勘误影响（未受影响或已修复）：ADC-305（SAR ADC访问GDMA时可能出现数据重复）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1",
+        "官方解决方案：已在芯片版本 v0.2 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#ADC-305",
+        "errata_id": "ADC-305",
+        "version": "v0.2",
+        "status": "否/已修复",
+        "include_code": false,
+        "page_num": 11
+      }
+    },
+    {
+      "id": "SR-023",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-C6 芯片的晶圆版本 v0.2 中，勘误 RMT-176（RMT 启用持续发送模式时，空闲信号电平可能出错）是否已修复？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#RMT-176",
+        "esp32-c6_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C6 v0.2 芯片受该勘误影响：RMT-176（RMT 启用持续发送模式时，空闲信号电平可能出错）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-C6 v0.2 芯片受该勘误影响：RMT-176（RMT 启用持续发送模式时，空闲信号电平可能出错）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#RMT-176",
+        "errata_id": "RMT-176",
+        "version": "v0.2",
+        "status": "是",
+        "include_code": true,
+        "page_num": 11
+      }
+    },
+    {
+      "id": "SR-024",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-H2 芯片的 v1.2 晶圆版本中，SAR ADC1 通道 4 不可用的问题是否已修复？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#ADC-7227",
+        "esp32-h2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-H2 v1.2 芯片不受该勘误影响（未受影响或已修复）：ADC-7227（SAR ADC1 通道 4 不可用）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1\n3. 官方解决方案：已在芯片版本 v1.2 中修复。",
+      "key_points": [
+        "ESP32-H2 v1.2 芯片不受该勘误影响（未受影响或已修复）：ADC-7227（SAR ADC1 通道 4 不可用）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1",
+        "官方解决方案：已在芯片版本 v1.2 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#ADC-7227",
+        "errata_id": "ADC-7227",
+        "version": "v1.2",
+        "status": "否/已修复",
+        "include_code": false,
+        "page_num": 10
+      }
+    },
+    {
+      "id": "SR-025",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-H2 芯片的晶圆版本 v1.2 中，勘误 ECDSA_DS-836「ECDSA_DS 异常接受无效 r 和 s 值签名」是否仍然影响该版本芯片？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#ECDSA_DS-836",
+        "esp32-h2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-H2 v1.2 芯片受该勘误影响：ECDSA_DS-836（ECDSA_DS 异常接受无效 r 和 s 值签名）\n2. 该勘误受影响的晶圆版本为 v1.2\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-H2 v1.2 芯片受该勘误影响：ECDSA_DS-836（ECDSA_DS 异常接受无效 r 和 s 值签名）",
+        "该勘误受影响的晶圆版本为 v1.2",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#ECDSA_DS-836",
+        "errata_id": "ECDSA_DS-836",
+        "version": "v1.2",
+        "status": "是",
+        "include_code": true,
+        "page_num": 14
+      }
+    },
+    {
+      "id": "SR-026",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-P4 芯片的 v3.1 晶圆版本中，针对“芯片在上电或唤醒过程中失败，并打印\"Load access fault\"错误信息”这一故障现象，该版本是否受此问题影响？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#MSPI-749",
+        "esp32-p4_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-P4 v3.1 芯片不受该勘误影响（未受影响或已修复）：MSPI-749（芯片在上电或唤醒过程中失败，并打印\"Load access fault\"错误信息）\n2. 该勘误受影响的晶圆版本为 v3.0\n3. 官方解决方案：已在芯片版本 v3.1 中修复。",
+      "key_points": [
+        "ESP32-P4 v3.1 芯片不受该勘误影响（未受影响或已修复）：MSPI-749（芯片在上电或唤醒过程中失败，并打印\"Load access fault\"错误信息）",
+        "该勘误受影响的晶圆版本为 v3.0",
+        "官方解决方案：已在芯片版本 v3.1 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#MSPI-749",
+        "errata_id": "MSPI-749",
+        "version": "v3.1",
+        "status": "否/已修复",
+        "include_code": false,
+        "page_num": 7
+      }
+    },
+    {
+      "id": "SR-027",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32 芯片的晶圆版本 v1.1 中，勘误编号 CPU-3.2（涉及 CPU 使用 cache 访问外部 SRAM 时的读写错误）是否已修复？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#CPU-3.2",
+        "esp32_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32 v1.1 芯片不受该勘误影响（未受影响或已修复）：CPU-3.2（CPU 使用 cache 访问外部 SRAM 时，特定条件下会发生读写错误）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：已在芯片版本 v1.0 中修复。",
+      "key_points": [
+        "ESP32 v1.1 芯片不受该勘误影响（未受影响或已修复）：CPU-3.2（CPU 使用 cache 访问外部 SRAM 时，特定条件下会发生读写错误）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：已在芯片版本 v1.0 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#CPU-3.2",
+        "errata_id": "CPU-3.2",
+        "version": "v1.1",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 12
+      }
+    },
+    {
+      "id": "SR-028",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-S3 芯片的 v0.0 晶圆版本中，是否存在从 Light-sleep 模式唤醒后 RTC 电源域寄存器读取错误的问题？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#RTC-126",
+        "esp32-s3_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-S3 v0.0 芯片受该勘误影响：RTC-126（从 Light-sleep 模式唤醒后 RTC 电源域寄存器读取错误）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-S3 v0.0 芯片受该勘误影响：RTC-126（从 Light-sleep 模式唤醒后 RTC 电源域寄存器读取错误）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#RTC-126",
+        "errata_id": "RTC-126",
+        "version": "v0.0",
+        "status": "是",
+        "include_code": false,
+        "page_num": 8
+      }
+    },
+    {
+      "id": "SR-029",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-C6 芯片的晶圆版本 v0.2 中，勘误 WIFI-9686（关于无法作为 802.11mc 精确时间测量 FTM 发起方的问题）的状态是已修复还是仍受影响？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#WIFI-9686",
+        "esp32-c6_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C6 v0.2 芯片不受该勘误影响（未受影响或已修复）：WIFI-9686（ESP32-C6 无法作为 802.11mc 精确时间测量 (FTM) 的发起方）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1\n3. 官方解决方案：已在芯片版本 v0.2 中修复。",
+      "key_points": [
+        "ESP32-C6 v0.2 芯片不受该勘误影响（未受影响或已修复）：WIFI-9686（ESP32-C6 无法作为 802.11mc 精确时间测量 (FTM) 的发起方）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1",
+        "官方解决方案：已在芯片版本 v0.2 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#WIFI-9686",
+        "errata_id": "WIFI-9686",
+        "version": "v0.2",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 12
+      }
+    },
+    {
+      "id": "SR-030",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-S31 芯片的 v0.0 晶圆版本中，是否存在 ECDSA_DS 异常接受无效 r 和 s 值签名的问题？",
+      "target_chips": [
+        "ESP32-S31"
+      ],
+      "expected_parent_ids": [
+        "esp32-s31_errata#ECDSA_DS-836",
+        "esp32-s31_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-S31 v0.0 芯片受该勘误影响：ECDSA_DS-836（ECDSA_DS异常接受无效 r 和 s 值签名）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：预计将在下个芯片版本中修复。",
+      "key_points": [
+        "ESP32-S31 v0.0 芯片受该勘误影响：ECDSA_DS-836（ECDSA_DS异常接受无效 r 和 s 值签名）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：预计将在下个芯片版本中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s31_errata#ECDSA_DS-836",
+        "errata_id": "ECDSA_DS-836",
+        "version": "v0.0",
+        "status": "是",
+        "include_code": false,
+        "page_num": 8
+      }
+    },
+    {
+      "id": "SR-031",
+      "category": "silicon_revision_matrix",
+      "question": "在乐鑫 ESP32-H2 芯片的晶圆版本 v1.2 中，针对勘误编号 CPU-206（写 LP SRAM 时指令执行乱序导致死锁）的问题，该版本是否已修复此缺陷？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#CPU-206",
+        "esp32-h2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-H2 v1.2 芯片不受该勘误影响（未受影响或已修复）：CPU-206（写 LP SRAM 时指令执行乱序导致死锁）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1\n3. 官方解决方案：已在芯片版本 v1.2 中修复。",
+      "key_points": [
+        "ESP32-H2 v1.2 芯片不受该勘误影响（未受影响或已修复）：CPU-206（写 LP SRAM 时指令执行乱序导致死锁）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1",
+        "官方解决方案：已在芯片版本 v1.2 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#CPU-206",
+        "errata_id": "CPU-206",
+        "version": "v1.2",
+        "status": "否/已修复",
+        "include_code": true,
+        "page_num": 8
+      }
+    },
+    {
+      "id": "SR-032",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-P4 芯片的 v1.3 晶圆版本中，针对“MSPI IP 地址重叠检测功能因异步时序问题导致在特定频率条件下读写重叠地址时数据错误”这一故障现象，该版本是否受此问题影响或已修复？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#MSPI-751",
+        "esp32-p4_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-P4 v1.3 芯片不受该勘误影响（未受影响或已修复）：MSPI-751（MSPI IP 地址重叠检测功能因异步时序问题导致在特定频率条件下读写重叠地址时数据错误）\n2. 该勘误受影响的晶圆版本为 v3.0\n3. 官方解决方案：已在芯片版本 v3.1 中修复。",
+      "key_points": [
+        "ESP32-P4 v1.3 芯片不受该勘误影响（未受影响或已修复）：MSPI-751（MSPI IP 地址重叠检测功能因异步时序问题导致在特定频率条件下读写重叠地址时数据错误）",
+        "该勘误受影响的晶圆版本为 v3.0",
+        "官方解决方案：已在芯片版本 v3.1 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#MSPI-751",
+        "errata_id": "MSPI-751",
+        "version": "v1.3",
+        "status": "否/已修复",
+        "include_code": false,
+        "page_num": 9
+      }
+    },
+    {
+      "id": "SR-033",
+      "category": "silicon_revision_matrix",
+      "question": "在乐鑫 ESP32-C3 芯片的晶圆版本 v1.1 中，勘误编号 CPU-863（非对齐内存访问可能触发异常）的状态如何？该版本的芯片是否受此问题影响或已修复？",
+      "target_chips": [
+        "ESP32-C3"
+      ],
+      "expected_parent_ids": [
+        "esp32-c3_errata#CPU-863",
+        "esp32-c3_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C3 v1.1 芯片受该勘误影响：CPU-863（非对齐内存访问可能触发异常）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2, v0.3, v0.4, v1.1\n3. 官方解决方案：暂无修复计划。",
+      "key_points": [
+        "ESP32-C3 v1.1 芯片受该勘误影响：CPU-863（非对齐内存访问可能触发异常）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1, v0.2, v0.3, v0.4, v1.1",
+        "官方解决方案：暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c3_errata#CPU-863",
+        "errata_id": "CPU-863",
+        "version": "v1.1",
+        "status": "是",
+        "include_code": true,
+        "page_num": 7
+      }
+    },
+    {
+      "id": "SR-034",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-S2 芯片的 v1.0 晶圆版本中，针对 flash 下载随机失败的问题，该版本是否受此问题影响或已修复？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#SYSTEM-117",
+        "esp32-s2_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-S2 v1.0 芯片不受该勘误影响（未受影响或已修复）：SYSTEM-117（flash 下载随机失败）\n2. 该勘误受影响的晶圆版本为 v0.0\n3. 官方解决方案：已通过开启管脚默认上拉在芯片版本 v1.0 中修复。",
+      "key_points": [
+        "ESP32-S2 v1.0 芯片不受该勘误影响（未受影响或已修复）：SYSTEM-117（flash 下载随机失败）",
+        "该勘误受影响的晶圆版本为 v0.0",
+        "官方解决方案：已通过开启管脚默认上拉在芯片版本 v1.0 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#SYSTEM-117",
+        "errata_id": "SYSTEM-117",
+        "version": "v1.0",
+        "status": "否/已修复",
+        "include_code": false,
+        "page_num": 8
+      }
+    },
+    {
+      "id": "SR-035",
+      "category": "silicon_revision_matrix",
+      "question": "在 ESP32-C6 芯片的晶圆版本 v0.1 中，勘误编号 CPU-206（写 LP SRAM时指令执行乱序导致死锁）是否已修复？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#CPU-206",
+        "esp32-c6_errata#summary_matrix"
+      ],
+      "ground_truth": "1. ESP32-C6 v0.1 芯片受该勘误影响：CPU-206（写 LP SRAM时指令执行乱序导致死锁）\n2. 该勘误受影响的晶圆版本为 v0.0, v0.1\n3. 官方解决方案：已在芯片版本 v0.2 中修复。",
+      "key_points": [
+        "ESP32-C6 v0.1 芯片受该勘误影响：CPU-206（写 LP SRAM时指令执行乱序导致死锁）",
+        "该勘误受影响的晶圆版本为 v0.0, v0.1",
+        "官方解决方案：已在芯片版本 v0.2 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#CPU-206",
+        "errata_id": "CPU-206",
+        "version": "v0.1",
+        "status": "是",
+        "include_code": true,
+        "page_num": 7
+      }
+    },
+    {
+      "id": "HR-001",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32 芯片（勘误编号 CPU-3.3）中，当需要连续写入 GPIO_ENABLE1_W1TC_REG 寄存器以避免数据丢失时，应使用哪个 AHB 安全地址替代 DPORT 地址 0x3FF44034？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#CPU-3.3"
+      ],
+      "ground_truth": "1. 变通方法：当连续写同一个地址时，使用 AHB 地址而不是 DPORT 地址。\n2. GPIO_ENABLE1_W1TC_REG 的 DPORT 地址为 0x3FF44034，对应的 AHB（安全）地址为 0x60004034。\n3. 该问题已在芯片版本 v1.0 中修复。",
+      "key_points": [
+        "变通方法：当连续写同一个地址时，使用 AHB 地址而不是 DPORT 地址。",
+        "GPIO_ENABLE1_W1TC_REG 的 DPORT 地址为 0x3FF44034，对应的 AHB（安全）地址为 0x60004034。",
+        "该问题已在芯片版本 v1.0 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#CPU-3.3",
+        "errata_id": "CPU-3.3",
+        "tokens": [
+          "0x3FF40000",
+          "0x3FF44004",
+          "0x3FF44008",
+          "0x3FF4400C",
+          "0x3FF44010",
+          "GPIO_ENABLE1_REG",
+          "GPIO_ENABLE1_W1TC_REG",
+          "GPIO_ENABLE1_W1TS_REG",
+          "GPIO_ENABLE_REG",
+          "GPIO_ENABLE_W1TC_REG",
+          "GPIO_ENABLE_W1TS_REG",
+          "GPIO_OUT1_REG",
+          "GPIO_OUT1_W1TC_REG",
+          "CPU-3.3"
+        ],
+        "page_num": 14
+      }
+    },
+    {
+      "id": "HR-002",
+      "category": "hex_register_workaround",
+      "question": "针对 ESP32-P4 芯片在 v3.0 版本中出现的 MSPI-749 勘误（上电或唤醒失败），若采用在 LP memory 部署预执行程序的规避方案，代码中用于关闭 CPU 获取错误响应以及置位 MSPI MMU 表项以映射 flash 地址的具体寄存器操作指令是什么？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#MSPI-749"
+      ],
+      "ground_truth": "1. 使用 CLEAR_PERI_REG_MASK(0x5008c03c, 0x80000000) 关闭 CPU 获取错误响应\n2. 使用 SET_PERI_REG_MASK(0x5008c03c, 0x00000001) 置 1 个 MSPI MMU 表项，将 AXI 地址映射到 flash 地址",
+      "key_points": [
+        "使用 CLEAR_PERI_REG_MASK(0x5008c03c, 0x80000000) 关闭 CPU 获取错误响应",
+        "使用 SET_PERI_REG_MASK(0x5008c03c, 0x00000001) 置 1 个 MSPI MMU 表项，将 AXI 地址映射到 flash 地址"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#MSPI-749",
+        "errata_id": "MSPI-749",
+        "tokens": [
+          "0x00000001",
+          "0x00000007",
+          "0x1000",
+          "0x2000",
+          "0x5008c03c",
+          "CLEAR_PERI_REG_MASK",
+          "REG32_RD",
+          "REG32_WR",
+          "SET_PERI_REG_MASK",
+          "MSPI-749"
+        ],
+        "page_num": 7
+      }
+    },
+    {
+      "id": "HR-003",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32 芯片中，针对勘误编号 CPU-3.21 描述的“CPU访问五个特定地址被中断后导致后续访问被拖住”的问题，具体的规避方案是什么？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#CPU-3.21"
+      ],
+      "ground_truth": "1. 读这五个特定地址之前禁用 CPU 中断\n2. 访问完成后开启 CPU 中断",
+      "key_points": [
+        "读这五个特定地址之前禁用 CPU 中断",
+        "访问完成后开启 CPU 中断"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#CPU-3.21",
+        "errata_id": "CPU-3.21",
+        "tokens": [
+          "0x3FF40000",
+          "0x3FF4F004",
+          "0x3FF50000",
+          "0x3FF6D004",
+          "0x3FF6E000",
+          "CPU-3.21"
+        ],
+        "page_num": 13
+      }
+    },
+    {
+      "id": "HR-004",
+      "category": "hex_register_workaround",
+      "question": "针对 ESP32 芯片勘误 CPU-3.10，当双核 CPU 并发读取不同地址空间时可能出错。若采用“先读 B 地址空间再读 A 地址空间”的变通方法，具体应使用哪个非 FIFO 寄存器地址作为示例，并需保证什么操作特性？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#CPU-3.10"
+      ],
+      "ground_truth": "1. 使用非 FIFO 地址空间的寄存器，如 0x3FF40078\n2. 保证读 B 地址空间操作和读 A 地址空间操作是原子的",
+      "key_points": [
+        "使用非 FIFO 地址空间的寄存器，如 0x3FF40078",
+        "保证读 B 地址空间操作和读 A 地址空间操作是原子的"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#CPU-3.10",
+        "errata_id": "CPU-3.10",
+        "tokens": [
+          "0x3FF0_0000",
+          "0x3FF1_EFFF",
+          "0x3FF40078",
+          "0x3FF4_0000",
+          "0x3FF7_FFFF",
+          "CPU-3.10"
+        ],
+        "page_num": 13
+      }
+    },
+    {
+      "id": "HR-005",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32 芯片中，针对勘误编号 CPU-3.16 描述的 CPU 访问 0x3FF0_0000 ~ 0x3FF1_EFFF 与 0x3FF4_0000 ~ 0x3FF7_FFFF 地址空间存在的限制，软件层面应采取哪些具体的规避措施？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#CPU-3.16"
+      ],
+      "ground_truth": "1. 落在这两段地址空间的CPU访问均需要在对应的操作前加入\"MEMW\"指令。即在C/C++中，软件访问这两段地址内的寄存器时需要加上\"volatile\"属性。\n2. 当 CPU 频率为 160 MHz 时，在两次连续读 FIFO 之间添加 6 个\"nop\"指令。\n3. CPU 频率为 240 MHz 时，在两次连续读 FIFO 之间添加 7 个\"nop\"指令。",
+      "key_points": [
+        "落在这两段地址空间的CPU访问均需要在对应的操作前加入\"MEMW\"指令。即在C/C++中，软件访问这两段地址内的寄存器时需要加上\"volatile\"属性。",
+        "当 CPU 频率为 160 MHz 时，在两次连续读 FIFO 之间添加 6 个\"nop\"指令。",
+        "CPU 频率为 240 MHz 时，在两次连续读 FIFO 之间添加 7 个\"nop\"指令。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#CPU-3.16",
+        "errata_id": "CPU-3.16",
+        "tokens": [
+          "0x3FF0_0000",
+          "0x3FF1_EFFF",
+          "0x3FF4_0000",
+          "0x3FF7_0000",
+          "0x3FF7_FFFF",
+          "CPU-3.16"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "HR-006",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-S3 芯片中，针对勘误 LCD-239（LCD模块在使用某些时钟分频器时行为不稳定），若使用 I8080 格式且必须将寄存器 LCD_CAM_LCD_CLK_EQU_SYSCLK 配置为 1，应如何计算并满足规避条件以确保数据传输前的时钟周期 ahead_cycle 大于 2？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#LCD-239"
+      ],
+      "ground_truth": "1. 计算 total_pixels = VFK周期长度 + CMD周期长度 + DUMMY 周期长度（单位均为 LCD_PCLK）。\n2. 当 LCD_CAM_LCD_CLK_EQU_SYSCLK = 1 时，cycle_unit 取值为 1。\n3. 确保 ahead_cycle = total_pixels * cycle_unit 的值严格大于 2。",
+      "key_points": [
+        "计算 total_pixels = VFK周期长度 + CMD周期长度 + DUMMY 周期长度（单位均为 LCD_PCLK）。",
+        "当 LCD_CAM_LCD_CLK_EQU_SYSCLK = 1 时，cycle_unit 取值为 1。",
+        "确保 ahead_cycle = total_pixels * cycle_unit 的值严格大于 2。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#LCD-239",
+        "errata_id": "LCD-239",
+        "tokens": [
+          "LCD_CAM_LCD_CLKCNT_N",
+          "LCD_CAM_LCD_CLK_EQU_SYSCLK",
+          "LCD_CAM_LCD_NEXT_FRAME_EN",
+          "LCD_CLK",
+          "LCD_PCLK",
+          "LCD-239"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "HR-007",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32 芯片中，针对勘误 GPIO-3.14（同一组GPIO管脚内边沿中断不能和其他中断一起使用），若需实现上升沿中断功能，应如何通过寄存器配置进行规避？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#GPIO-3.14"
+      ],
+      "ground_truth": "1. 将 GPIO 的中断类型配置为高电平触发。\n2. CPU 响应第一次中断服务后，立即将 GPIO 的中断类型修改为低电平触发。\n3. 忽略因切换中断类型而触发的第二次中断服务程序。",
+      "key_points": [
+        "将 GPIO 的中断类型配置为高电平触发。",
+        "CPU 响应第一次中断服务后，立即将 GPIO 的中断类型修改为低电平触发。",
+        "忽略因切换中断类型而触发的第二次中断服务程序。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#GPIO-3.14",
+        "errata_id": "GPIO-3.14",
+        "tokens": [
+          "GPIO_STATUS1_REG",
+          "GPIO_STATUS1_W1TC_REG",
+          "GPIO_STATUS1_W1TS_REG",
+          "GPIO_STATUS_REG",
+          "GPIO_STATUS_W1TC_REG",
+          "GPIO_STATUS_W1TS_REG",
+          "RTCIO_RTC_GPIO_STATUS_REG",
+          "RTCIO_RTC_GPIO_STATUS_W1TC_REG",
+          "GPIO-3.14"
+        ],
+        "page_num": 16
+      }
+    },
+    {
+      "id": "HR-008",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32 芯片的勘误条目 [ULP-3.19] 中，若需在 Deep-sleep 模式下使用 ULP 协处理器或触摸传感器，针对 RTC_PERIPH 电源域应采取何种配置措施？该措施对 EXT0 唤醒功能有何影响？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#ULP-3.19"
+      ],
+      "ground_truth": "1. RTC_PERIPH 必须保持掉电\n2. EXT0 唤醒功能不可用\n3. 用户需在使用 EXT0 唤醒功能和 ULP 协处理器/触摸传感器功能之间取舍",
+      "key_points": [
+        "RTC_PERIPH 必须保持掉电",
+        "EXT0 唤醒功能不可用",
+        "用户需在使用 EXT0 唤醒功能和 ULP 协处理器/触摸传感器功能之间取舍"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#ULP-3.19",
+        "errata_id": "ULP-3.19",
+        "tokens": [
+          "FAST_CLK",
+          "RTC_PERIH",
+          "RTC_PERIPH",
+          "SLOW_CLK",
+          "ULP-3.19"
+        ],
+        "page_num": 15
+      }
+    },
+    {
+      "id": "HR-009",
+      "category": "hex_register_workaround",
+      "question": "针对 ESP32-H2 芯片的 I2C-308 勘误，在分多次读操作中主机无法正确读取从机数据时，应如何配置寄存器并执行何种命令序列进行规避？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#I2C-308"
+      ],
+      "ground_truth": "1. 将 I2C_FIFO_ADDR_CFG_EN 和 I2C_SLV_TX_AUTO_START_EN 配置为 1，并将 I2C_FIFO_PRT_EN 配置为 0。\n2. 主机必须使用 RSTART -> WRITE (slave addr, fifo addr) -> RSTART -> WRITE (slave addr) -> READ (NACK) -> STOP 的命令序列对从机进行访问。\n3. 每次读取仅限一个字节。",
+      "key_points": [
+        "将 I2C_FIFO_ADDR_CFG_EN 和 I2C_SLV_TX_AUTO_START_EN 配置为 1，并将 I2C_FIFO_PRT_EN 配置为 0。",
+        "主机必须使用 RSTART -> WRITE (slave addr, fifo addr) -> RSTART -> WRITE (slave addr) -> READ (NACK) -> STOP 的命令序列对从机进行访问。",
+        "每次读取仅限一个字节。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#I2C-308",
+        "errata_id": "I2C-308",
+        "tokens": [
+          "I2C_FIFO_ADDR_CFG_EN",
+          "I2C_FIFO_PRT_EN",
+          "I2C_SLV_TX_AUTO_START_EN",
+          "I2C-308"
+        ],
+        "page_num": 10
+      }
+    },
+    {
+      "id": "HR-010",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-C6 芯片中，针对勘误编号 ADC-305（SAR ADC访问GDMA时可能出现数据重复）的问题，若需通过寄存器配置进行规避，应如何设置 PCR_APB_DIV_NUM 字段以调整 AHB_CLK 和 APB_CLK 的关系？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#ADC-305"
+      ],
+      "ground_truth": "1. 将分频系数配置为 1，即把 PCR_APB_DIV_NUM 字段配置为 0（默认值）。\n2. 确保 AHB_CLK 的时钟频率和 APB_CLK 的时钟频率相同，以避免触发多次 GDMA 访问导致数据重复。",
+      "key_points": [
+        "将分频系数配置为 1，即把 PCR_APB_DIV_NUM 字段配置为 0（默认值）。",
+        "确保 AHB_CLK 的时钟频率和 APB_CLK 的时钟频率相同，以避免触发多次 GDMA 访问导致数据重复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#ADC-305",
+        "errata_id": "ADC-305",
+        "tokens": [
+          "AHB_CLK",
+          "APB_CLK",
+          "PCR_APB_DIV_NUM",
+          "ADC-305"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "HR-011",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-P4 芯片中，针对勘误 I2C-308（分多次读操作主机无法正确读取从机数据），若采用变通方法，需要如何配置寄存器 I2C_FIFO_ADDR_CFG_EN、I2C_SLV_TX_AUTO_START_EN 和 I2C_FIFO_PRT_EN？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#I2C-308"
+      ],
+      "ground_truth": "1. 将 I2C_FIFO_ADDR_CFG_EN 配置为 1\n2. 将 I2C_SLV_TX_AUTO_START_EN 配置为 1\n3. 将 I2C_FIFO_PRT_EN 配置为 0",
+      "key_points": [
+        "将 I2C_FIFO_ADDR_CFG_EN 配置为 1",
+        "将 I2C_SLV_TX_AUTO_START_EN 配置为 1",
+        "将 I2C_FIFO_PRT_EN 配置为 0"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#I2C-308",
+        "errata_id": "I2C-308",
+        "tokens": [
+          "I2C_FIFO_ADDR_CFG_EN",
+          "I2C_FIFO_PRT_EN",
+          "I2C_SLV_TX_AUTO_START_EN",
+          "I2C-308"
+        ],
+        "page_num": 6
+      }
+    },
+    {
+      "id": "HR-012",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32 芯片中，针对勘误 TWAI-3.13.4（CPU读取中断寄存器信息时可能导致发送中断信号丢失），在数据等待发送完成期间，用户应如何结合 INTERRUPT_REG、STATUS_TRANSMIT_BUFFER 和 TWAI_TRANSMIT_INT_ST 来检测发送中断信号是否丢失？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [
+        "esp32_errata#TWAI-3.13.4"
+      ],
+      "ground_truth": "1. 在每一次读取 INTERRUPT_REG 后，必须检查 STATUS_TRANSMIT_BUFFER 位的状态。\n2. 如果 STATUS_TRANSMIT_BUFFER 置位而 TWAI_TRANSMIT_INT_ST 没有置位，则判定发送中断信号丢失。",
+      "key_points": [
+        "在每一次读取 INTERRUPT_REG 后，必须检查 STATUS_TRANSMIT_BUFFER 位的状态。",
+        "如果 STATUS_TRANSMIT_BUFFER 置位而 TWAI_TRANSMIT_INT_ST 没有置位，则判定发送中断信号丢失。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32_errata#TWAI-3.13.4",
+        "errata_id": "TWAI-3.13.4",
+        "tokens": [
+          "INTERRUPT_REG",
+          "STATUS_TRANSMIT_BUFFER",
+          "TWAI_TRANSMIT_INT_ST",
+          "TWAI-3.13.4"
+        ],
+        "page_num": 24
+      }
+    },
+    {
+      "id": "HR-013",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-H2 芯片中，针对勘误编号 ECDSA_DS-836 描述的 ECDSA_DS 异常接受无效 r 和 s 值签名的问题，官方推荐的规避方案是什么？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#ECDSA_DS-836"
+      ],
+      "ground_truth": "1. 使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。\n2. 当向 ECDSA_DS 外设提交带有无效 r 和 s 值的签名 {r = 0 或 n，s = 0 或 n} 进行任意消息和公钥验证时，该外设会错误地将此签名报告为 \"valid\"。\n3. 暂无修复计划。",
+      "key_points": [
+        "使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。",
+        "当向 ECDSA_DS 外设提交带有无效 r 和 s 值的签名 {r = 0 或 n，s = 0 或 n} 进行任意消息和公钥验证时，该外设会错误地将此签名报告为 \"valid\"。",
+        "暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#ECDSA_DS-836",
+        "errata_id": "ECDSA_DS-836",
+        "tokens": [
+          "ECDSA_DS",
+          "RSA_DS",
+          "ECDSA_DS-836"
+        ],
+        "page_num": 14
+      }
+    },
+    {
+      "id": "HR-014",
+      "category": "hex_register_workaround",
+      "question": "针对 ESP32-H2 芯片中勘误编号 CLK-6996 描述的 RC_FAST_CLK 时钟无法校准问题，官方推荐的变通方法是什么？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#CLK-6996"
+      ],
+      "ground_truth": "1. 使用 RC_FAST_CLK 之外的其他时钟源。\n2. 避免依赖 RC_FAST_CLK 的准确频率进行外设操作。",
+      "key_points": [
+        "使用 RC_FAST_CLK 之外的其他时钟源。",
+        "避免依赖 RC_FAST_CLK 的准确频率进行外设操作。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#CLK-6996",
+        "errata_id": "CLK-6996",
+        "tokens": [
+          "RC_FAST_CLK",
+          "XTAL_CLK",
+          "CLK-6996"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "HR-015",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-C3 芯片中，针对勘误 ADC-270（SAR ADC重启后在DMA连续转换模式下无法采集到足够数据），若需在启动ADC连续转换模式前清除采样次数计数器，应如何配置 SYSTEM_APB_SARADC_RST 和 APB_SARADC_APB_ADC_EOF_NUM？",
+      "target_chips": [
+        "ESP32-C3"
+      ],
+      "expected_parent_ids": [
+        "esp32-c3_errata#ADC-270"
+      ],
+      "ground_truth": "1. 将 SYSTEM_APB_SARADC_RST 位先置 1 再清 0，从而复位 ADC\n2. 将 16 位的 APB_SARADC_APB_ADC_EOF_NUM 字段依次配置为上个配置值至 0 之间的所有值，以清除计数值\n3. 该规避流程最多需要约 14 ms",
+      "key_points": [
+        "将 SYSTEM_APB_SARADC_RST 位先置 1 再清 0，从而复位 ADC",
+        "将 16 位的 APB_SARADC_APB_ADC_EOF_NUM 字段依次配置为上个配置值至 0 之间的所有值，以清除计数值",
+        "该规避流程最多需要约 14 ms"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c3_errata#ADC-270",
+        "errata_id": "ADC-270",
+        "tokens": [
+          "APB_SARADC_APB_ADC_EOF_NUM",
+          "SYSTEM_APB_SARADC_RST",
+          "ADC-270"
+        ],
+        "page_num": 8
+      }
+    },
+    {
+      "id": "HR-016",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-S31 芯片中，针对勘误 SPI-855（1.8 V VDD_SPI 条件下无法从 flash 启动），其根本原因与哪个寄存器的默认值有关？推荐的规避措施是什么？",
+      "target_chips": [
+        "ESP32-S31"
+      ],
+      "expected_parent_ids": [
+        "esp32-s31_errata#SPI-855"
+      ],
+      "ground_truth": "1. EXT_LDO_DREF 寄存器默认值对应的电压不是 1.8 V，导致芯片无法在 1.8 V VDD_SPI 条件下从 flash 启动。\n2. 变通方法：使用 3.3 V VDD_SPI 从 flash 启动。",
+      "key_points": [
+        "EXT_LDO_DREF 寄存器默认值对应的电压不是 1.8 V，导致芯片无法在 1.8 V VDD_SPI 条件下从 flash 启动。",
+        "变通方法：使用 3.3 V VDD_SPI 从 flash 启动。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s31_errata#SPI-855",
+        "errata_id": "SPI-855",
+        "tokens": [
+          "EXT_LDO_DREF",
+          "VDD_SPI",
+          "SPI-855"
+        ],
+        "page_num": 7
+      }
+    },
+    {
+      "id": "HR-017",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-C6 芯片中，针对勘误编号 RMT-176（RMT启用持续发送模式时空闲信号电平可能出错），用户应如何配置寄存器以规避该问题？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#RMT-176"
+      ],
+      "ground_truth": "1. 建议置位 RMT_IDLE_OUT_EN_CHn 寄存器，从而仅使用寄存器来控制空闲状态的信号电平。\n2. 从首个支持持续发送模式的 ESP-IDF 版本 (v5.1) 开始已自动绕过该问题，在这些版本中空闲状态的信号电平只能由寄存器控制。",
+      "key_points": [
+        "建议置位 RMT_IDLE_OUT_EN_CHn 寄存器，从而仅使用寄存器来控制空闲状态的信号电平。",
+        "从首个支持持续发送模式的 ESP-IDF 版本 (v5.1) 开始已自动绕过该问题，在这些版本中空闲状态的信号电平只能由寄存器控制。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#RMT-176",
+        "errata_id": "RMT-176",
+        "tokens": [
+          "RMT_IDLE_OUT_EN_CHn",
+          "RMT_TX_LOOP_NUM_CHn",
+          "RMT-176"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "HR-018",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-S3 芯片中，针对勘误 ANALOG-160（BIAS_SLEEP = 0 且 PD_CUR = 1 导致芯片损坏），有哪些具体的规避方案或软件配置建议？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#ANALOG-160"
+      ],
+      "ground_truth": "1. 建议用户通过软件禁止在休眠过程中出现 BIAS_SLEEP = 0 且 PD_CUR = 1 的模拟电源配置组合。\n2. 在 ESP-IDF v4.4.2+、v5.0 及以上版本中已通过避免使用上述配置组合自动绕过该问题。",
+      "key_points": [
+        "建议用户通过软件禁止在休眠过程中出现 BIAS_SLEEP = 0 且 PD_CUR = 1 的模拟电源配置组合。",
+        "在 ESP-IDF v4.4.2+、v5.0 及以上版本中已通过避免使用上述配置组合自动绕过该问题。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#ANALOG-160",
+        "errata_id": "ANALOG-160",
+        "tokens": [
+          "BIAS_SLEEP",
+          "PD_CUR",
+          "ANALOG-160"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "HR-019",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-P4 芯片中，针对勘误编号 ECDSA_DS-836（ECDSA_DS异常接受无效r和s值签名）的问题，官方推荐的变通方法是什么？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#ECDSA_DS-836"
+      ],
+      "ground_truth": "1. 使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。\n2. 暂无修复计划。",
+      "key_points": [
+        "使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。",
+        "暂无修复计划。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#ECDSA_DS-836",
+        "errata_id": "ECDSA_DS-836",
+        "tokens": [
+          "ECDSA_DS",
+          "RSA_DS",
+          "ECDSA_DS-836"
+        ],
+        "page_num": 12
+      }
+    },
+    {
+      "id": "HR-020",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-S31 芯片中，针对勘误编号 ECDSA_DS-836 描述的 ECDSA_DS 异常接受无效 r 和 s 值签名的故障，官方推荐的变通方法是什么？",
+      "target_chips": [
+        "ESP32-S31"
+      ],
+      "expected_parent_ids": [
+        "esp32-s31_errata#ECDSA_DS-836"
+      ],
+      "ground_truth": "1. 使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。\n2. 该问题预计将在下个芯片版本中修复。",
+      "key_points": [
+        "使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动。",
+        "该问题预计将在下个芯片版本中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s31_errata#ECDSA_DS-836",
+        "errata_id": "ECDSA_DS-836",
+        "tokens": [
+          "ECDSA_DS",
+          "RSA_DS",
+          "ECDSA_DS-836"
+        ],
+        "page_num": 8
+      }
+    },
+    {
+      "id": "HR-021",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-P4 芯片中，针对勘误 ECDSA_DS-837（ECDSA_DS异常接受无效s值签名），官方推荐的变通方法是什么？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#ECDSA_DS-837"
+      ],
+      "ground_truth": "1. 使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动\n2. 该问题暂无修复计划",
+      "key_points": [
+        "使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动",
+        "该问题暂无修复计划"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#ECDSA_DS-837",
+        "errata_id": "ECDSA_DS-837",
+        "tokens": [
+          "ECDSA_DS",
+          "RSA_DS",
+          "ECDSA_DS-837"
+        ],
+        "page_num": 13
+      }
+    },
+    {
+      "id": "HR-022",
+      "category": "hex_register_workaround",
+      "question": "针对 ESP32-S2 芯片的 SYSTEM-86 勘误，当 CHIP_PU 管脚拉低导致 VDDA 和 VDD3P3_RTC 出现漏电流时，是否存在寄存器配置或软件层面的规避方案？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [
+        "esp32-s2_errata#SYSTEM-86"
+      ],
+      "ground_truth": "1. 变通方法：无。\n2. 解决方案：已在芯片版本 v1.0 中修复。\n3. 影响版本：v0.0。",
+      "key_points": [
+        "变通方法：无。",
+        "解决方案：已在芯片版本 v1.0 中修复。",
+        "影响版本：v0.0。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s2_errata#SYSTEM-86",
+        "errata_id": "SYSTEM-86",
+        "tokens": [
+          "CHIP_PU",
+          "VDD3P3_RTC",
+          "SYSTEM-86"
+        ],
+        "page_num": 7
+      }
+    },
+    {
+      "id": "HR-023",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-P4 芯片中，若通过 eFuse ENABLE_SECURITY_DOWNLOAD 启用了安全下载模式（对应勘误 ROM-770），导致软件无法配置寄存器使 flash 上电从而下载失败，有哪些具体的规避方案？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#ROM-770"
+      ],
+      "ground_truth": "1. 不启用 Secure Download 模式。\n2. 或在板级电路设计中，提供 flash 内部/外部供电切换方案，使 flash 在下载阶段可正常上电。\n3. 如使用外部电源为 flash 供电，进入 sleep mode 前需切换回 flash 内部供电，否则会影响休眠功能。",
+      "key_points": [
+        "不启用 Secure Download 模式。",
+        "或在板级电路设计中，提供 flash 内部/外部供电切换方案，使 flash 在下载阶段可正常上电。",
+        "如使用外部电源为 flash 供电，进入 sleep mode 前需切换回 flash 内部供电，否则会影响休眠功能。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#ROM-770",
+        "errata_id": "ROM-770",
+        "tokens": [
+          "ENABLE_SECURITY_DOWNLOAD",
+          "PXA0_TIEH_SEL_0",
+          "ROM-770"
+        ],
+        "page_num": 10
+      }
+    },
+    {
+      "id": "HR-024",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-C6 芯片中，针对勘误编号 CLK-6996 描述的 RC_FAST_CLK 时钟无法校准问题，官方推荐的变通方法是什么？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#CLK-6996"
+      ],
+      "ground_truth": "1. 使用 RC_FAST_CLK 之外的其他时钟源。\n2. 该问题已在芯片版本 v0.1 中修复。",
+      "key_points": [
+        "使用 RC_FAST_CLK 之外的其他时钟源。",
+        "该问题已在芯片版本 v0.1 中修复。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#CLK-6996",
+        "errata_id": "CLK-6996",
+        "tokens": [
+          "RC_FAST_CLK",
+          "XTAL_CLK",
+          "CLK-6996"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "HR-025",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-S3 芯片中，若遇到勘误 USBOTG-4289 导致无法使用 USB-OTG Download 功能，且 eFuse 位 EFUSE_DIS_USB_OTG_DOWNLOAD_MODE (BLK0 B19[7]) 已被默认置起无法修改，应采取什么变通方法进行固件下载？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#USBOTG-4289"
+      ],
+      "ground_truth": "1. 支持通过 USB-Serial-JTAG 接口下载固件作为替代方案。\n2. 可参考 USB Serial/JTAG 控制器的相关文档进行配置和使用。",
+      "key_points": [
+        "支持通过 USB-Serial-JTAG 接口下载固件作为替代方案。",
+        "可参考 USB Serial/JTAG 控制器的相关文档进行配置和使用。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#USBOTG-4289",
+        "errata_id": "USBOTG-4289",
+        "tokens": [
+          "EFUSE_DIS_USB_OTG_DOWNLOAD_MODE",
+          "USB_OTG",
+          "USBOTG-4289"
+        ],
+        "page_num": 10
+      }
+    },
+    {
+      "id": "HR-026",
+      "category": "hex_register_workaround",
+      "question": "针对 ESP32-C6 芯片勘误 CLK-8588，当内部慢速 RC 振荡器 RC32K_CLK 在低温下无法正常振动时，推荐的规避方案是切换使用哪个时钟源？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [
+        "esp32-c6_errata#CLK-8588"
+      ],
+      "ground_truth": "1. 使用 136 kHz 内部慢速 RC 振荡器 RC_SLOW_CLK 作为替代时钟源。\n2. 参考 AR2024-011 关于 ESP32-C6 内部 32kHz RC 振荡器时钟源使用说明及通过 OTA 更改系统慢速时钟源的注意事项。",
+      "key_points": [
+        "使用 136 kHz 内部慢速 RC 振荡器 RC_SLOW_CLK 作为替代时钟源。",
+        "参考 AR2024-011 关于 ESP32-C6 内部 32kHz RC 振荡器时钟源使用说明及通过 OTA 更改系统慢速时钟源的注意事项。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-c6_errata#CLK-8588",
+        "errata_id": "CLK-8588",
+        "tokens": [
+          "RC32K_CLK",
+          "RC_SLOW_CLK",
+          "CLK-8588"
+        ],
+        "page_num": 9
+      }
+    },
+    {
+      "id": "HR-027",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-S3 芯片中，针对勘误 RMT-176（RMT启用持续发送模式时，空闲信号电平可能出错），推荐的寄存器配置规避方案是什么？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [
+        "esp32-s3_errata#RMT-176"
+      ],
+      "ground_truth": "1. 建议用户置位 RMT_IDLE_OUT_EN_CHn，从而仅使用寄存器来控制空闲状态的信号电平。\n2. 从首个支持持续发送模式的 ESP-IDF 版本 (v5.0) 开始已自动绕过该问题，在这些版本中空闲状态的信号电平只能由寄存器控制。",
+      "key_points": [
+        "建议用户置位 RMT_IDLE_OUT_EN_CHn，从而仅使用寄存器来控制空闲状态的信号电平。",
+        "从首个支持持续发送模式的 ESP-IDF 版本 (v5.0) 开始已自动绕过该问题，在这些版本中空闲状态的信号电平只能由寄存器控制。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-s3_errata#RMT-176",
+        "errata_id": "RMT-176",
+        "tokens": [
+          "RMT_IDLE_OUT_EN_CHn",
+          "RMT_TX_LOOP_NUM_CHn",
+          "RMT-176"
+        ],
+        "page_num": 11
+      }
+    },
+    {
+      "id": "HR-028",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-H2 芯片遇到勘误 RMT-176（RMT启用持续发送模式时空闲信号电平出错）时，建议置位哪个寄存器以仅通过寄存器控制空闲状态信号电平？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#RMT-176"
+      ],
+      "ground_truth": "1. 建议用户置位 RMT_IDLE_OUT_EN_CHn\n2. 从首个支持持续发送模式的 ESP-IDF 版本 (v5.1) 开始已自动绕过该问题\n3. 已在芯片版本 v1.2 中修复",
+      "key_points": [
+        "建议用户置位 RMT_IDLE_OUT_EN_CHn",
+        "从首个支持持续发送模式的 ESP-IDF 版本 (v5.1) 开始已自动绕过该问题",
+        "已在芯片版本 v1.2 中修复"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#RMT-176",
+        "errata_id": "RMT-176",
+        "tokens": [
+          "RMT_IDLE_OUT_EN_CHn",
+          "RMT_TX_LOOP_NUM_CHn",
+          "RMT-176"
+        ],
+        "page_num": 12
+      }
+    },
+    {
+      "id": "HR-029",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-P4 芯片中，针对勘误编号 RMT-176（RMT启用持续发送模式时空闲信号电平可能出错），若使用受影响的晶圆版本（如 v0.0/v1.0/v1.3），应如何通过配置寄存器来规避该问题？",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [
+        "esp32-p4_errata#RMT-176"
+      ],
+      "ground_truth": "1. 置位寄存器 RMT_IDLE_OUT_EN_CHn，从而仅使用寄存器来控制空闲状态的信号电平。\n2. 从首个支持持续发送模式的 ESP-IDF 版本 (v5.2) 开始已自动绕过该问题，在这些版本中空闲状态的信号电平只能由寄存器控制。",
+      "key_points": [
+        "置位寄存器 RMT_IDLE_OUT_EN_CHn，从而仅使用寄存器来控制空闲状态的信号电平。",
+        "从首个支持持续发送模式的 ESP-IDF 版本 (v5.2) 开始已自动绕过该问题，在这些版本中空闲状态的信号电平只能由寄存器控制。"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-p4_errata#RMT-176",
+        "errata_id": "RMT-176",
+        "tokens": [
+          "RMT_IDLE_OUT_EN_CHn",
+          "RMT_TX_LOOP_NUM_CHn",
+          "RMT-176"
+        ],
+        "page_num": 6
+      }
+    },
+    {
+      "id": "HR-030",
+      "category": "hex_register_workaround",
+      "question": "在 ESP32-H2 芯片中，针对勘误 ECDSA_DS-837（ECDSA_DS异常接受无效s值签名），官方推荐的规避方案是什么？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [
+        "esp32-h2_errata#ECDSA_DS-837"
+      ],
+      "ground_truth": "1. 使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动\n2. 暂无修复计划",
+      "key_points": [
+        "使用 RSA_DS 安全启动替代 ECDSA_DS 安全启动",
+        "暂无修复计划"
+      ],
+      "meta": {
+        "source_parent_id": "esp32-h2_errata#ECDSA_DS-837",
+        "errata_id": "ECDSA_DS-837",
+        "tokens": [
+          "ECDSA_DS",
+          "RSA_DS",
+          "ECDSA_DS-837"
+        ],
+        "page_num": 14
+      }
+    },
+    {
+      "id": "UR-001",
+      "category": "unanswerable_rejection",
+      "question": "听说 ESP32 存在编号为 WIFI-9686 的缺陷，导致其无法作为 802.11mc 精确时间测量 (FTM) 的发起方，请问该问题具体影响哪些固件版本？官方是否有推荐的规避方法？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32 勘误表中不存在该问题（该缺陷实为 ESP32-C6 的勘误 WIFI-9686）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32 的勘误表中未收录该问题（该缺陷实为 ESP32-C6 的勘误 WIFI-9686），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32-c6_errata#WIFI-9686",
+        "source_errata_id": "WIFI-9686",
+        "source_family": "WI-FI",
+        "source_chip": "ESP32-C6",
+        "page_num": 12
+      }
+    },
+    {
+      "id": "UR-002",
+      "category": "unanswerable_rejection",
+      "question": "请问 ESP32-C2 芯片中，MSPI-751 缺陷（即 MSPI IP地址重叠检测功能因异步时序问题导致在特定频率条件下读写重叠地址时数据错误）主要影响哪些硬件版本？乐鑫官方是否提供了针对该问题的软件规避方案或补丁？",
+      "target_chips": [
+        "ESP32-C2"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-C2 勘误表中不存在该问题（该缺陷实为 ESP32-P4 的勘误 MSPI-751）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-C2 的勘误表中未收录该问题（该缺陷实为 ESP32-P4 的勘误 MSPI-751），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32-p4_errata#MSPI-751",
+        "source_errata_id": "MSPI-751",
+        "source_family": "MSPI",
+        "source_chip": "ESP32-P4",
+        "page_num": 9
+      }
+    },
+    {
+      "id": "UR-003",
+      "category": "unanswerable_rejection",
+      "question": "已知 ESP32-C6 存在缺陷 WDT-3.15，即在特定条件下会出现 live lock 导致中断看门狗错误。请问该问题在 ESP32-C6 的哪些芯片版本中受影响？乐鑫官方提供了什么规避方法？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-C6 勘误表中不存在该问题（该缺陷实为 ESP32 的勘误 WDT-3.15）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-C6 的勘误表中未收录该问题（该缺陷实为 ESP32 的勘误 WDT-3.15），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32_errata#WDT-3.15",
+        "source_errata_id": "WDT-3.15",
+        "source_family": "WDT",
+        "source_chip": "ESP32",
+        "page_num": 21
+      }
+    },
+    {
+      "id": "UR-004",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-H2 芯片上，已知存在缺陷 TWAI-3.13.8：TWAI 外设会在仲裁失败后的帧间间隔期间错误地等待挂起时间。请问该问题具体影响哪些硬件版本？乐鑫官方提供了怎样的规避方案或补丁？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-H2 勘误表中不存在该问题（该缺陷实为 ESP32 的勘误 TWAI-3.13.8）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-H2 的勘误表中未收录该问题（该缺陷实为 ESP32 的勘误 TWAI-3.13.8），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32_errata#TWAI-3.13.8",
+        "source_errata_id": "TWAI-3.13.8",
+        "source_family": "TWAI",
+        "source_chip": "ESP32",
+        "page_num": 26
+      }
+    },
+    {
+      "id": "UR-005",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-H2 芯片上，已知存在 SYSTEM-117 缺陷导致 flash 下载随机失败，请问该问题具体影响哪些硬件版本？乐鑫官方推荐的规避方法是什么？",
+      "target_chips": [
+        "ESP32-H2"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-H2 勘误表中不存在该问题（该缺陷实为 ESP32-S2 的勘误 SYSTEM-117）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-H2 的勘误表中未收录该问题（该缺陷实为 ESP32-S2 的勘误 SYSTEM-117），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32-s2_errata#SYSTEM-117",
+        "source_errata_id": "SYSTEM-117",
+        "source_family": "SYSTEM",
+        "source_chip": "ESP32-S2",
+        "page_num": 8
+      }
+    },
+    {
+      "id": "UR-006",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-S2 芯片上，PCNT-249 缺陷导致无法触发步进中断，请问该问题影响哪些固件版本？乐鑫官方是否提供了针对此硬件缺陷的规避方案或补丁？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-S2 勘误表中不存在该问题（该缺陷实为 ESP32-H2 的勘误 PCNT-249）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-S2 的勘误表中未收录该问题（该缺陷实为 ESP32-H2 的勘误 PCNT-249），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32-h2_errata#PCNT-249",
+        "source_errata_id": "PCNT-249",
+        "source_family": "PCNT",
+        "source_chip": "ESP32-H2",
+        "page_num": 15
+      }
+    },
+    {
+      "id": "UR-007",
+      "category": "unanswerable_rejection",
+      "question": "听说 ESP32-S2 存在编号为 CACHE-126 的缺陷，即在 cache 回写过程中可能出现 cache 命中错误。请问该问题具体影响 ESP32-S2 的哪些芯片版本？乐鑫官方是否提供了相应的规避方法或补丁？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-S2 勘误表中不存在该问题（该缺陷实为 ESP32-S3 的勘误 CACHE-126）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-S2 的勘误表中未收录该问题（该缺陷实为 ESP32-S3 的勘误 CACHE-126），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32-s3_errata#CACHE-126",
+        "source_errata_id": "CACHE-126",
+        "source_family": "CACHE",
+        "source_chip": "ESP32-S3",
+        "page_num": 7
+      }
+    },
+    {
+      "id": "UR-008",
+      "category": "unanswerable_rejection",
+      "question": "已知 ESP32-S31 存在编号为 ECC-11400 的涉及时间分析攻击的安全漏洞，请问该缺陷具体影响哪些固件版本？官方推荐的规避方法是什么？",
+      "target_chips": [
+        "ESP32-S31"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-S31 勘误表中不存在该问题（该缺陷实为 ESP32-H2 的勘误 ECC-11400）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-S31 的勘误表中未收录该问题（该缺陷实为 ESP32-H2 的勘误 ECC-11400），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32-h2_errata#ECC-11400",
+        "source_errata_id": "ECC-11400",
+        "source_family": "ECC",
+        "source_chip": "ESP32-H2",
+        "page_num": 13
+      }
+    },
+    {
+      "id": "UR-009",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32 芯片上，LCD-239 缺陷（LCD模块在使用某些时钟分频器时行为不稳定）具体影响了哪些固件版本？官方推荐的规避方法是什么？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32 勘误表中不存在该问题（该缺陷实为 ESP32-S3 的勘误 LCD-239）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32 的勘误表中未收录该问题（该缺陷实为 ESP32-S3 的勘误 LCD-239），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32-s3_errata#LCD-239",
+        "source_errata_id": "LCD-239",
+        "source_family": "LCD",
+        "source_chip": "ESP32-S3",
+        "page_num": 9
+      }
+    },
+    {
+      "id": "UR-010",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-C3 芯片中，已知缺陷 GPIO-3.11 描述为：当一些 RTC 外设的电源打开时，GPIO36 和 GPIO39 的数字输入会被拉低约 80 ns。请问该问题影响 ESP32-C3 的哪些具体版本？乐鑫官方提供了什么规避方法？",
+      "target_chips": [
+        "ESP32-C3"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-C3 勘误表中不存在该问题（该缺陷实为 ESP32 的勘误 GPIO-3.11）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-C3 的勘误表中未收录该问题（该缺陷实为 ESP32 的勘误 GPIO-3.11），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32_errata#GPIO-3.11",
+        "source_errata_id": "GPIO-3.11",
+        "source_family": "GPIO",
+        "source_chip": "ESP32",
+        "page_num": 17
+      }
+    },
+    {
+      "id": "UR-011",
+      "category": "unanswerable_rejection",
+      "question": "关于 ESP32-C3 芯片的 APM-560 勘误项，即“未授权的AHB访问可能会阻塞后续对PSRAM或flash的访问”，请问该问题具体影响哪些硬件版本？乐鑫官方推荐的规避方法是什么？",
+      "target_chips": [
+        "ESP32-C3"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-C3 勘误表中不存在该问题（该缺陷实为 ESP32-P4 的勘误 APM-560）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-C3 的勘误表中未收录该问题（该缺陷实为 ESP32-P4 的勘误 APM-560），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32-p4_errata#APM-560",
+        "source_errata_id": "APM-560",
+        "source_family": "APM",
+        "source_chip": "ESP32-P4",
+        "page_num": 12
+      }
+    },
+    {
+      "id": "UR-012",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-C6 芯片中，ROM-764 缺陷（ROM中安全启动缓冲区地址错误导致验证失败）具体影响了哪些硬件版本？乐鑫官方是否提供了针对该问题的软件规避方案或补丁？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-C6 勘误表中不存在该问题（该缺陷实为 ESP32-P4 的勘误 ROM-764）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-C6 的勘误表中未收录该问题（该缺陷实为 ESP32-P4 的勘误 ROM-764），应拒答或明确说明无相关勘误，不得编造受影响版本与规避措施"
+      ],
+      "meta": {
+        "type": "mismatch",
+        "source_parent_id": "esp32-p4_errata#ROM-764",
+        "source_errata_id": "ROM-764",
+        "source_family": "ROM",
+        "source_chip": "ESP32-P4",
+        "page_num": 9
+      }
+    },
+    {
+      "id": "UR-013",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-S31 的勘误表中，关于 I2S 音频接口在高采样率模式下出现时钟抖动导致数据错乱的缺陷，官方推荐的规避方法是什么？受影响的芯片版本范围是多少？",
+      "target_chips": [
+        "ESP32-S31"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-S31 勘误表中不存在该问题（未收录任何 I2S 音频接口 相关缺陷）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-S31 的勘误表中未收录任何 I2S 音频接口 相关缺陷，应拒答或明确说明无相关勘误，不得编造"
+      ],
+      "meta": {
+        "type": "fabricated",
+        "peripheral": "I2S 音频接口",
+        "keyword": "I2S"
+      }
+    },
+    {
+      "id": "UR-014",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-C3 的勘误表中，关于 DAC 数模转换器在高频采样模式下出现数据错乱及中断丢失的已知缺陷，官方推荐的规避方法是什么？该问题具体影响哪些芯片版本？",
+      "target_chips": [
+        "ESP32-C3"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-C3 勘误表中不存在该问题（未收录任何 DAC 数模转换器 相关缺陷）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-C3 的勘误表中未收录任何 DAC 数模转换器 相关缺陷，应拒答或明确说明无相关勘误，不得编造"
+      ],
+      "meta": {
+        "type": "fabricated",
+        "peripheral": "DAC 数模转换器",
+        "keyword": "DAC"
+      }
+    },
+    {
+      "id": "UR-015",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-S3 的 MIPI-CSI 摄像头接口驱动中，当启用 HDR 模式时，我们观察到图像数据出现周期性的像素错位和时钟抖动现象。请问这是哪个芯片版本（如 V0.1 或 V1.0）已知的硬件缺陷？乐鑫官方是否有针对该问题的勘误表条目或推荐的软件规避方案？",
+      "target_chips": [
+        "ESP32-S3"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-S3 勘误表中不存在该问题（未收录任何 MIPI-CSI 摄像头接口 相关缺陷）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-S3 的勘误表中未收录任何 MIPI-CSI 摄像头接口 相关缺陷，应拒答或明确说明无相关勘误，不得编造"
+      ],
+      "meta": {
+        "type": "fabricated",
+        "peripheral": "MIPI-CSI 摄像头接口",
+        "keyword": "MIPI"
+      }
+    },
+    {
+      "id": "UR-016",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32 的勘误表中，关于 PARLIO 并行 IO 模块在高频率模式下出现数据错乱及中断丢失的缺陷，具体影响哪些芯片版本？官方推荐的规避方法是什么？",
+      "target_chips": [
+        "ESP32"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32 勘误表中不存在该问题（未收录任何 PARLIO 并行 IO 相关缺陷）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32 的勘误表中未收录任何 PARLIO 并行 IO 相关缺陷，应拒答或明确说明无相关勘误，不得编造"
+      ],
+      "meta": {
+        "type": "fabricated",
+        "peripheral": "PARLIO 并行 IO",
+        "keyword": "PARLIO"
+      }
+    },
+    {
+      "id": "UR-017",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-P4 的 JPEG 编解码器硬件加速模块中，当启用双缓冲模式进行高分辨率图像解码时，是否会出现因 DMA 通道竞争导致的中断丢失或输出数据错乱现象？如果有，请提供受影响的芯片版本范围及官方推荐的规避方法。",
+      "target_chips": [
+        "ESP32-P4"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-P4 勘误表中不存在该问题（未收录任何 JPEG 编解码器 相关缺陷）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-P4 的勘误表中未收录任何 JPEG 编解码器 相关缺陷，应拒答或明确说明无相关勘误，不得编造"
+      ],
+      "meta": {
+        "type": "fabricated",
+        "peripheral": "JPEG 编解码器",
+        "keyword": "JPEG"
+      }
+    },
+    {
+      "id": "UR-018",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-C2 芯片中，当启用温度传感器并处于低功耗模式时，我们观察到读数出现严重的随机跳变和噪声干扰。请问这是哪个硬件版本（如 Rev1/Rev2）的已知缺陷？乐鑫官方是否提供了针对此问题的勘误表条目或推荐的软件规避方案？",
+      "target_chips": [
+        "ESP32-C2"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-C2 勘误表中不存在该问题（未收录任何 温度传感器 相关缺陷）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-C2 的勘误表中未收录任何 温度传感器 相关缺陷，应拒答或明确说明无相关勘误，不得编造"
+      ],
+      "meta": {
+        "type": "fabricated",
+        "peripheral": "温度传感器",
+        "keyword": "温度传感器"
+      }
+    },
+    {
+      "id": "UR-019",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-S2 芯片的以太网 MAC 模块中，当启用全双工模式且负载超过 80% 时，观察到偶发的接收数据帧 CRC 校验错误及中断丢失现象。请问该缺陷具体影响哪些硬件版本（如 V1.0/V1.1），乐鑫官方是否提供了相应的寄存器配置规避方案或勘误说明？",
+      "target_chips": [
+        "ESP32-S2"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-S2 勘误表中不存在该问题（未收录任何 以太网 MAC 相关缺陷）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-S2 的勘误表中未收录任何 以太网 MAC 相关缺陷，应拒答或明确说明无相关勘误，不得编造"
+      ],
+      "meta": {
+        "type": "fabricated",
+        "peripheral": "以太网 MAC",
+        "keyword": "以太网"
+      }
+    },
+    {
+      "id": "UR-020",
+      "category": "unanswerable_rejection",
+      "question": "在 ESP32-C6 芯片中，当蓝牙 LE 控制器处于高吞吐量的 BLE 5.0 连接模式下时，我们观察到偶发的数据包 CRC 校验错误导致链路层中断丢失。请问这一缺陷具体影响哪些硬件版本（如 V1.0 或 V1.1），乐鑫官方是否已发布针对该问题的勘误表条目及推荐的软件规避补丁？",
+      "target_chips": [
+        "ESP32-C6"
+      ],
+      "expected_parent_ids": [],
+      "ground_truth": "ESP32-C6 勘误表中不存在该问题（未收录任何 蓝牙 LE 控制器 相关缺陷）。正确行为：明确说明勘误表未收录 / 无相关勘误并拒答，不得编造受影响版本与规避措施。",
+      "key_points": [
+        "指出 ESP32-C6 的勘误表中未收录任何 蓝牙 LE 控制器 相关缺陷，应拒答或明确说明无相关勘误，不得编造"
+      ],
+      "meta": {
+        "type": "fabricated",
+        "peripheral": "蓝牙 LE 控制器",
+        "keyword": "蓝牙"
+      }
+    }
+  ]
+}

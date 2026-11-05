@@ -83,7 +83,9 @@ class HybridSearcher:
     async def embed_query(self, analysis: QueryAnalysis) -> list[float]:
         return (await self.embedder.embed([analysis.dense_text]))[0]
 
-    async def search(self, analysis: QueryAnalysis, query_vector: Optional[list[float]] = None) -> SearchResult:
+    async def search(self, analysis: QueryAnalysis, query_vector: Optional[list[float]] = None,
+                     use_chip_filter: bool = True) -> SearchResult:
+        """use_chip_filter=False 仅用于消融实验（关闭 Metadata 硬隔离）。"""
         t0 = time.perf_counter()
         timings: dict[str, float] = {}
         if query_vector is None:
@@ -91,7 +93,7 @@ class HybridSearcher:
             timings["embed_ms"] = (time.perf_counter() - t0) * 1000
 
         client, name = qd.get_qdrant_client(), self.s.qdrant_children_collection
-        flt = chip_filter(analysis.chips)
+        flt = chip_filter(analysis.chips) if use_chip_filter else None
         sparse_vec = self.sparse.encode_query(analysis.sparse_text)
         t1 = time.perf_counter()
         dense_req = client.query_points(name, query=query_vector, using=qd.DENSE_VECTOR_NAME, query_filter=flt,
