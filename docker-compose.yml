@@ -2,7 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: esp32_rag_postgres
-    restart: unless-stopped
+    restart: "no"
     env_file:
       - .env
     environment:
@@ -24,7 +24,7 @@ services:
   qdrant:
     image: qdrant/qdrant:latest
     container_name: esp32_rag_qdrant
-    restart: unless-stopped
+    restart: "no"
     ports:
       - "${QDRANT_PORT:-6333}:6333"
       - "6334:6334"
@@ -38,7 +38,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: esp32_rag_api
-    restart: unless-stopped
+    restart: "no"
     env_file:
       - .env
     environment:
