@@ -36,6 +36,7 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY src ./src
 COPY scripts ./scripts
+COPY web ./web
 
 EXPOSE 8000
 

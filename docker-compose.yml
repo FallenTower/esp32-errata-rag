@@ -51,6 +51,7 @@ services:
       - ./data:/app/data
       - ./src:/app/src
       - ./scripts:/app/scripts
+      - ./web:/app/web
     depends_on:
       postgres:
         condition: service_healthy

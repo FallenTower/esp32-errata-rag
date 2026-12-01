@@ -5,8 +5,8 @@
 → CHAT_MODEL 流式生成 → 锚点后校验 → 异步写入语义缓存
 
 对外输出统一的事件流 (QAEvent)：
-  meta      查询分析结果 / 缓存命中情况
-  retrieval 召回与精排明细（缓存命中时不出现）
+  meta      查询分析结果 / 缓存命中情况（debug=False 时不输出）
+  retrieval 召回与精排明细（缓存命中时不出现；debug=False 时不输出）
   delta     答案增量文本
   done      完整答案、引用、锚点校验、耗时与 token 统计
   error     异常
@@ -135,16 +135,20 @@ class QAService:
         return RetrievalOutcome(analysis, query_vector, search, rr, parents, timings)
 
     # ---------------- 问答 ----------------
-    def _cached_events(self, hit: CachedAnswer, analysis: QueryAnalysis, t0: float) -> list[QAEvent]:
-        return [
-            QAEvent("meta", {"query_analysis": analysis.to_dict(), "cache": hit.to_dict()}),
+    def _cached_events(self, hit: CachedAnswer, analysis: QueryAnalysis, t0: float,
+                       debug: bool = True) -> list[QAEvent]:
+        events: list[QAEvent] = []
+        if debug:
+            events.append(QAEvent("meta", {"query_analysis": analysis.to_dict(), "cache": hit.to_dict()}))
+        events.extend([
             QAEvent("delta", {"content": hit.answer}),
             QAEvent("done", {"answer": hit.answer, "refused": False, "cached": True, "cache": hit.to_dict(),
                              "citations": hit.citations, "timings": {"total_ms": _ms(t0)}}),
-        ]
+        ])
+        return events
 
     async def ask_stream(self, question: str, chip_models: Optional[Sequence[str]] = None,
-                         use_cache: bool = True) -> AsyncIterator[QAEvent]:
+                         use_cache: bool = True, debug: bool = True) -> AsyncIterator[QAEvent]:
         t0 = time.perf_counter()
         timings: dict[str, float] = {}
         analysis = self.analyzer.analyze(question, chip_models)
@@ -152,7 +156,7 @@ class QAService:
 
         # L1：精确命中，无需任何模型调用
         if use_cache and (hit := await self.cache.l1_get(analysis)):
-            for ev in self._cached_events(hit, analysis, t0):
+            for ev in self._cached_events(hit, analysis, t0, debug):
                 yield ev
             return
 
@@ -166,14 +170,17 @@ class QAService:
             hit = await self.cache.l2_get(analysis, vector)
             timings["cache_l2_ms"] = _ms(t)
             if hit:
-                for ev in self._cached_events(hit, analysis, t0):
+                for ev in self._cached_events(hit, analysis, t0, debug):
                     yield ev
                 return
 
-        yield QAEvent("meta", {"query_analysis": analysis.to_dict(), "cache": {"level": "miss" if use_cache else "off"}})
+        if debug:
+            yield QAEvent("meta", {"query_analysis": analysis.to_dict(),
+                                   "cache": {"level": "miss" if use_cache else "off"}})
         outcome = await self.retrieve(analysis, vector)
         timings.update(outcome.timings)
-        yield QAEvent("retrieval", outcome.to_dict())
+        if debug:
+            yield QAEvent("retrieval", outcome.to_dict())
 
         threshold = self.s.confidence_threshold
         if not passes_gate(outcome.top_score, threshold):
@@ -220,7 +227,7 @@ class QAService:
                   use_cache: bool = True) -> dict[str, Any]:
         """非流式：聚合事件流为单个结果。"""
         result: dict[str, Any] = {}
-        async for ev in self.ask_stream(question, chip_models, use_cache):
+        async for ev in self.ask_stream(question, chip_models, use_cache, debug=True):
             if ev.type in ("meta", "retrieval"):
                 result[ev.type] = ev.data
             elif ev.type == "done":

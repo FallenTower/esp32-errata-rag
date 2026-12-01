@@ -21,10 +21,12 @@ import logging
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Literal, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -65,6 +67,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# 干净聊天页：静态资源随镜像/源码提供，不依赖 CDN
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+
+
+@app.get("/", include_in_schema=False)
+async def ui_redirect() -> RedirectResponse:
+    """根路径直接进聊天页，避免 404。"""
+    return RedirectResponse(url="/ui/")
+
+
+app.mount("/ui", StaticFiles(directory=WEB_DIR, html=True), name="ui")
+
 
 def get_qa(request: Request) -> QAService:
     return request.app.state.qa
@@ -84,6 +98,7 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=2, max_length=500, description="排障问题")
     chip_models: Optional[list[ChipModel]] = Field(default=None, description="显式指定目标芯片；为空则自动识别")
     use_cache: bool = Field(default=True, description="是否启用双校验语义缓存")
+    debug: bool = Field(default=True, description="SSE 是否输出 meta/retrieval 调试事件；干净 UI 显式传 false")
 
 
 class RetrieveRequest(BaseModel):
@@ -111,7 +126,7 @@ def _sse(ev: QAEvent) -> str:
 async def ask_stream(req: AskRequest, qa: QAService = Depends(get_qa)) -> StreamingResponse:
     async def gen() -> AsyncIterator[str]:
         try:
-            async for ev in qa.ask_stream(req.question, _chips(req.chip_models), req.use_cache):
+            async for ev in qa.ask_stream(req.question, _chips(req.chip_models), req.use_cache, req.debug):
                 yield _sse(ev)
         except asyncio.CancelledError:  # 客户端断开
             log.info("客户端断开，终止生成")
