@@ -22,7 +22,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Optional
 
-from src.config import ChipModel, get_settings
+from src.config import get_settings
 from src.ingestion import metadata_extractor as mx
 from src.ingestion.docling_parser import INDEX_TAG, PAGE_MARK_RE, read_doc_meta
 
@@ -66,7 +66,7 @@ class ChildChunk:
 class MarkdownDocument:
     meta: dict
     doc_id: str
-    chip_model: ChipModel
+    chip_model: str  # 规范化型号字符串（如 ESP32-S3）；是否已登记由 documents 表决定
     parents: list[ParentChunk] = field(default_factory=list)
 
 
@@ -87,7 +87,7 @@ def parse_markdown(markdown: str) -> MarkdownDocument:
     meta = read_doc_meta(markdown)
     if not meta.get("doc_id") or not meta.get("chip_model"):
         raise ValueError("Markdown 缺少 doc-meta（doc_id / chip_model）")
-    doc_id, chip = meta["doc_id"], ChipModel(meta["chip_model"])
+    doc_id, chip = meta["doc_id"], str(meta["chip_model"])
     doc = MarkdownDocument(meta=meta, doc_id=doc_id, chip_model=chip)
 
     seen: dict[str, int] = {}
@@ -107,7 +107,7 @@ def parse_markdown(markdown: str) -> MarkdownDocument:
             errata_id = f"{errata_id}~{n}"  # 防御：同一文档内编号重复
         module = cur["module"] or mx.extract_module(content, cur["errata_id"])
         doc.parents.append(ParentChunk(
-            parent_id=f"{doc_id}#{errata_id}", doc_id=doc_id, chip_model=chip.value, module=module,
+            parent_id=f"{doc_id}#{errata_id}", doc_id=doc_id, chip_model=chip, module=module,
             errata_id=errata_id, title=cur["title"], content=content, page_num=cur["page"], kind=cur["kind"],
         ))
         cur = None
@@ -123,10 +123,10 @@ def parse_markdown(markdown: str) -> MarkdownDocument:
             chapter = mx.classify_chapter(title)
             if chapter == mx.ChapterKind.SUMMARY:
                 cur = dict(kind="summary_matrix", errata_id=mx.SUMMARY_MATRIX_ID, module=mx.SUMMARY_MODULE,
-                           title=f"{chip.value} 勘误汇总表（晶圆版本矩阵）", page=page, lines=[line])
+                           title=f"{chip} 勘误汇总表（晶圆版本矩阵）", page=page, lines=[line])
             elif chapter == mx.ChapterKind.CHIP_REVISION:
                 cur = dict(kind="chip_revision", errata_id=mx.CHIP_REVISION_ID, module=mx.CHIP_REVISION_MODULE,
-                           title=f"{chip.value} 芯片版本标识", page=page, lines=[line])
+                           title=f"{chip} 芯片版本标识", page=page, lines=[line])
             continue
         if line.startswith("## ") and chapter == mx.ChapterKind.ERRATA:
             close()

@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import socket
 from enum import Enum
 from functools import lru_cache
@@ -30,7 +31,11 @@ _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 class ChipModel(str, Enum):
-    """SPEC 覆盖的 9 款芯片型号（documents.chip_model 枚举 / Qdrant 过滤键）。"""
+    """SPEC 覆盖的 9 款芯片型号：内置基线，供评测集与初始化自检使用。
+
+    运行时“已登记的芯片”以 documents 表为准（可在页面增删，无需改代码或重启），
+    新型号只要符合 CHIP_NAME_RE 的命名形式即可入库。
+    """
 
     ESP32 = "ESP32"
     ESP32_S2 = "ESP32-S2"
@@ -41,6 +46,16 @@ class ChipModel(str, Enum):
     ESP32_H2 = "ESP32-H2"
     ESP32_P4 = "ESP32-P4"
     ESP32_S31 = "ESP32-S31"
+
+
+# 芯片型号的规范形式：ESP32 或 ESP32-<一个大写字母><1~2 位数字>（ESP32-C5 / ESP32-C61）
+CHIP_NAME_RE = re.compile(r"^ESP32(?:-[A-Z]\d{1,2})?$")
+
+
+def canonical_chip_model(suffix: Optional[str]) -> Optional[str]:
+    """把文件名 / 正则中的后缀规范化为型号：'s3' → 'ESP32-S3'，空 → 'ESP32'；形式非法返回 None。"""
+    value = "ESP32" if not suffix else f"ESP32-{suffix.strip().upper()}"
+    return value if CHIP_NAME_RE.fullmatch(value) else None
 
 
 def _resolve_service_host(host: str) -> str:

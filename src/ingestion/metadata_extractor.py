@@ -3,6 +3,8 @@
 数据来源与级联顺序
 ------------------
 chip_model : PDF 文件名 (esp-chip-errata-zh_CN-master-esp32s3.pdf) → 文档标题正文；两者冲突直接报错。
+             型号只要求符合 ESP32 / ESP32-<字母><数字> 的形式，是否为“已登记型号”由 documents 表决定，
+             因此新型号的勘误表无需改代码即可入库。
 errata_id  : 勘误条目标题中的官方勘误编号，如 ``3.8 [ADC-183] ...`` → ``ADC-183``。
              官方勘误表的“勘误编号”列使用的正是这一编码。它在文档改版、章节重排时保持不变，
              因此以它作为父块主键 (parent_id = {doc_id}#{errata_id})，
@@ -20,7 +22,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
-from src.config import ChipModel
+from src.config import canonical_chip_model
 
 SUMMARY_MATRIX_ID = "summary_matrix"
 CHIP_REVISION_ID = "chip_revision"
@@ -56,21 +58,19 @@ def normalize_text(text: str) -> str:
 # =============================================================================
 _FILENAME_CHIP_RE = re.compile(r"esp32(?:[-_]?(?P<suffix>[a-z]\d{1,2}))?(?![a-z0-9])", re.I)
 _TEXT_CHIP_RE = re.compile(r"ESP32(?:-(?P<suffix>[A-Z]\d{1,2}))?(?![A-Za-z0-9])")
-_CHIP_BY_VALUE = {m.value: m for m in ChipModel}
 
 
-def _to_chip(suffix: Optional[str]) -> Optional[ChipModel]:
-    value = "ESP32" if not suffix else f"ESP32-{suffix.upper()}"
-    return _CHIP_BY_VALUE.get(value)
+def _to_chip(suffix: Optional[str]) -> Optional[str]:
+    return canonical_chip_model(suffix)
 
 
-def chip_model_from_filename(path: str | Path) -> Optional[ChipModel]:
+def chip_model_from_filename(path: str | Path) -> Optional[str]:
     """esp-chip-errata-zh_CN-master-esp32s31.pdf → ESP32-S31（取文件名中最后一个芯片标识）。"""
     matches = list(_FILENAME_CHIP_RE.finditer(Path(path).stem))
     return _to_chip(matches[-1].group("suffix")) if matches else None
 
 
-def chip_model_from_text(text: str, head_chars: int = 3000) -> Optional[ChipModel]:
+def chip_model_from_text(text: str, head_chars: int = 3000) -> Optional[str]:
     """在文档开头（标题 / 首章）统计出现最多的芯片型号。"""
     counter = Counter(
         chip for m in _TEXT_CHIP_RE.finditer(text[:head_chars]) if (chip := _to_chip(m.group("suffix")))
@@ -78,21 +78,21 @@ def chip_model_from_text(text: str, head_chars: int = 3000) -> Optional[ChipMode
     return counter.most_common(1)[0][0] if counter else None
 
 
-def resolve_chip_model(pdf_path: str | Path, text: str = "") -> ChipModel:
+def resolve_chip_model(pdf_path: str | Path, text: str = "") -> str:
     """文件名为主、正文校验；冲突或均无法识别时抛出异常，杜绝跨芯片串台入库。"""
     by_name = chip_model_from_filename(pdf_path)
     by_text = chip_model_from_text(text) if text else None
     if by_name and by_text and by_name != by_text:
-        raise ValueError(f"{Path(pdf_path).name}: 文件名芯片型号 {by_name.value} 与正文 {by_text.value} 不一致")
+        raise ValueError(f"{Path(pdf_path).name}: 文件名芯片型号 {by_name} 与正文 {by_text} 不一致")
     chip = by_name or by_text
     if chip is None:
         raise ValueError(f"{Path(pdf_path).name}: 无法识别芯片型号")
     return chip
 
 
-def doc_id_for(chip: ChipModel) -> str:
+def doc_id_for(chip: str) -> str:
     """ESP32-S3 → esp32-s3_errata（同时作为 Markdown 文件名主干）。"""
-    return f"{chip.value.lower()}_errata"
+    return f"{chip.lower()}_errata"
 
 
 # =============================================================================

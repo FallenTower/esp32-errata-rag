@@ -2,7 +2,7 @@
 
 表：
 - git_sync_logs : Git 同步审计日志
-- documents     : 文档注册表（chip_model 为 PG 原生枚举 + 索引）
+- documents     : 文档注册表（chip_model 为文本列 + 索引；已登记的芯片型号以此表为准）
 - parent_chunks : 父块原文与块级 SHA-256 指纹（doc_id 外键 ON DELETE CASCADE）
 """
 
@@ -17,13 +17,13 @@ from typing import Any, Optional
 from sqlalchemy import (
     BigInteger,
     DateTime,
-    Enum as SAEnum,
     ForeignKey,
     Integer,
     String,
     Text,
     func,
     inspect,
+    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -36,7 +36,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-from src.config import ChipModel, get_settings
+from src.config import get_settings
 
 
 # =============================================================================
@@ -70,16 +70,8 @@ class Document(Base):
     __tablename__ = "documents"
 
     doc_id: Mapped[str] = mapped_column(String(64), primary_key=True)  # 如 esp32-s3_errata
-    chip_model: Mapped[ChipModel] = mapped_column(
-        SAEnum(
-            ChipModel,
-            name="chip_model_enum",
-            values_callable=lambda enum_cls: [m.value for m in enum_cls],
-            validate_strings=True,
-        ),
-        nullable=False,
-        index=True,
-    )
+    # 文本列而非数据库枚举：新型号（ESP32-C5 等）可直接写入，无需 ALTER TYPE，也无需重启服务
+    chip_model: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     md_file_path: Mapped[str] = mapped_column(String(512), nullable=False)
     pdf_sha256: Mapped[Optional[str]] = mapped_column(String(64))
     last_commit_hash: Mapped[Optional[str]] = mapped_column(String(64))
@@ -182,11 +174,29 @@ async def check_postgres_connection() -> str:
 
 
 async def init_postgres(drop_existing: bool = False) -> None:
-    """建表（幂等）。drop_existing=True 时先删除全部表与枚举类型（仅限开发环境）。"""
+    """建表（幂等）。drop_existing=True 时先删除全部表（仅限开发环境）。
+
+    同时执行幂等迁移：早期版本的 documents.chip_model 是 PostgreSQL 原生枚举，
+    这里转换为文本列，使新型号无需改库即可入库。
+    """
     async with get_engine().begin() as conn:
         if drop_existing:
             await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
+        col_type = await conn.scalar(text(
+            "SELECT data_type FROM information_schema.columns "
+            "WHERE table_name = 'documents' AND column_name = 'chip_model'"))
+        if col_type == "USER-DEFINED":
+            await conn.execute(text(
+                "ALTER TABLE documents ALTER COLUMN chip_model TYPE varchar(32) USING chip_model::text"))
+            await conn.execute(text("DROP TYPE IF EXISTS chip_model_enum"))
+
+
+async def registered_chip_models() -> list[str]:
+    """已登记的芯片型号 = documents 表中出现过的型号（运行时芯片登记表的唯一来源）。"""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(select(Document.chip_model).distinct().order_by(Document.chip_model))
+        return [str(r[0]) for r in rows.all()]
 
 
 async def describe_postgres_schema() -> dict[str, Any]:
@@ -209,6 +219,10 @@ async def describe_postgres_schema() -> dict[str, Any]:
                 "indexes": sorted(ix["name"] for ix in insp.get_indexes(table) if ix.get("name")),
             }
         schema["__enums__"] = {e["name"]: e["labels"] for e in insp.get_enums()}
+        schema["__column_types__"] = {
+            f"{table}.{col['name']}": str(col["type"]) for table in schema if table != "__enums__"
+            for col in insp.get_columns(table)
+        }
         return schema
 
     async with get_engine().connect() as conn:

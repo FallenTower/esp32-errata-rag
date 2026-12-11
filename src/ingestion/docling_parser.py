@@ -34,7 +34,7 @@ from importlib.metadata import version as pkg_version  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import TYPE_CHECKING, Any, Iterable, Optional  # noqa: E402
 
-from src.config import ChipModel, Settings  # noqa: E402
+from src.config import Settings  # noqa: E402
 from src.ingestion import metadata_extractor as mx  # noqa: E402
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -244,11 +244,11 @@ class MatrixRow:
     def affected_versions(self) -> set[str]:
         return {v for v, s in self.statuses if s.startswith("是")}
 
-    def index_sentence(self, chip: ChipModel) -> str:
+    def index_sentence(self, chip: str) -> str:
         # 字段内的 '|' 会与索引句分隔符冲突：模块名替换为 '/'，故障简述替换为全角 '｜'
         status = ", ".join(f"{v}(受影响: {s})" for v, s in self.statuses)
         module, summary = self.module.replace("|", "/"), self.summary.replace("|", "｜")
-        return (f"{INDEX_TAG} 芯片型号: {chip.value} | 模块: {module} | 勘误编号: {self.errata_id} "
+        return (f"{INDEX_TAG} 芯片型号: {chip} | 模块: {module} | 勘误编号: {self.errata_id} "
                 f"| 故障简述: {summary} | 晶圆版本状态: {status}")
 
 
@@ -366,7 +366,7 @@ class _Writer:
         return "\n".join(self.lines).rstrip() + "\n"
 
 
-def render_markdown(doc: "DoclingDocument", *, chip: ChipModel, meta: dict[str, Any]) -> tuple[str, RenderStats]:
+def render_markdown(doc: "DoclingDocument", *, chip: str, meta: dict[str, Any]) -> tuple[str, RenderStats]:
     blocks = linearize(doc)
     blocks, stitched = stitch_tables(blocks)
     stats = RenderStats(tables=sum(b.kind == "table" for b in blocks), stitched_tables=stitched)
@@ -375,7 +375,7 @@ def render_markdown(doc: "DoclingDocument", *, chip: ChipModel, meta: dict[str, 
     start = next((i for i, b in enumerate(blocks) if b.kind == "heading"
                   and (m := mx.CHAPTER_HEADING_RE.match(b.text)) and m["num"] == "1"), 0)
     title_parts = [b.text for b in blocks[:start] if b.page == 1 and b.kind in ("heading", "text")]
-    title = " ".join(title_parts) or f"{chip.value} 系列芯片勘误表"
+    title = " ".join(title_parts) or f"{chip} 系列芯片勘误表"
     if (vm := re.search(r"(v\d+\.\d+)", title)):
         meta["doc_version"] = vm.group(1)
     body = blocks[start:]
@@ -468,7 +468,7 @@ def render_markdown(doc: "DoclingDocument", *, chip: ChipModel, meta: dict[str, 
                 row = matrix.get(pending.upper())
                 if row and declared != row.affected_versions:
                     stats.version_mismatch += 1
-                    log.warning("[%s] %s 版本矩阵 %s 与正文影响版本 %s 不一致", chip.value, pending,
+                    log.warning("[%s] %s 版本矩阵 %s 与正文影响版本 %s 不一致", chip, pending,
                                 sorted(row.affected_versions), sorted(declared))
                 flush_pending(b.page)
     flush_pending(w.page or 1)
@@ -482,13 +482,14 @@ def render_markdown(doc: "DoclingDocument", *, chip: ChipModel, meta: dict[str, 
 class ParseResult:
     pdf_path: Path
     doc_id: str
-    chip_model: ChipModel
+    chip_model: str
     md_path: Path
     pdf_sha256: str
     pages: int = 0
     seconds: float = 0.0
-    status: str = "parsed"  # parsed | cached | skipped
+    status: str = "parsed"  # parsed | cached | skipped | failed
     stats: dict[str, int] = field(default_factory=dict)
+    error: str = ""  # status == failed 时的失败原因
 
 
 class DoclingParser:
@@ -561,7 +562,7 @@ class DoclingParser:
         chip = mx.resolve_chip_model(pdf_path, head_text)  # 文件名与正文交叉校验
         meta: dict[str, Any] = {
             "doc_id": doc_id,
-            "chip_model": chip.value,
+            "chip_model": chip,
             "source_pdf": pdf_path.name,
             "pdf_sha256": pdf_sha,
             "page_count": len(doc.pages),
@@ -569,6 +570,10 @@ class DoclingParser:
             "renderer": RENDERER_VERSION,
         }
         markdown, stats = render_markdown(doc, chip=chip, meta=meta)
+        from src.ingestion.chunker import parse_markdown  # 局部导入：chunker 依赖本模块，避免循环导入
+        if not parse_markdown(markdown).parents:
+            # 写入前拦截：空壳 Markdown 一旦进入仓库，之后的每次同步都会失败
+            raise ValueError("PDF 未解析出任何勘误条目（文件可能已损坏，或不是勘误表文档）")
         md_path.parent.mkdir(parents=True, exist_ok=True)
         md_path.write_text(markdown, encoding="utf-8", newline="\n")
 
@@ -586,10 +591,17 @@ class DoclingParser:
         results = []
         for pdf in pdfs:
             chip = mx.chip_model_from_filename(pdf)
-            if only and (chip is None or chip.value not in only):
+            if only and (chip is None or chip not in only):
                 continue
-            res = self.parse(pdf, force=force)
-            log.info("[%s] %-18s %-7s pages=%-3d %.1fs %s", res.chip_model.value, res.doc_id, res.status,
+            try:
+                res = self.parse(pdf, force=force)
+            except Exception as exc:  # noqa: BLE001 - 单份解析失败不中断其他文档，库里保留其旧版本
+                doc_id = mx.doc_id_for(chip) if chip else pdf.stem
+                res = ParseResult(pdf_path=pdf, doc_id=doc_id, chip_model=chip or "-", pdf_sha256="",
+                                  md_path=self.settings.md_git_repo_dir / f"{doc_id}.md", status="failed",
+                                  error=f"{type(exc).__name__}: {exc}")
+                log.error("[%s] %s 解析失败: %s", res.chip_model, pdf.name, res.error)
+            log.info("[%s] %-18s %-7s pages=%-3d %.1fs %s", res.chip_model, res.doc_id, res.status,
                      res.pages, res.seconds, res.stats or "")
             results.append(res)
         return results

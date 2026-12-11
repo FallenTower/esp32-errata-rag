@@ -19,6 +19,8 @@ venv/
 # ---------- 数据 ----------
 # 原始 PDF 为二进制文件，无法行级 Diff，不纳入主仓库（可从乐鑫官网重新下载）
 data/raw_pdfs/*.pdf
+# 页面删除文档时 PDF 移入此处，等待手动清空（子目录不在解析范围内）
+data/raw_pdfs/.trash/
 # 结构化 Markdown 仓库是由 GitOps 管线独立管理的嵌套 Git 仓库，主仓库不跟踪
 data/md_git_repo/
 

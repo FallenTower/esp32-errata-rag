@@ -14,12 +14,16 @@ from typing import Optional, Sequence
 
 from src.config import ChipModel
 
+# 内置基线型号：仅在未从 documents 表加载登记表时使用（如离线脚本直接调用）。
 ALL_CHIPS: tuple[str, ...] = tuple(m.value for m in ChipModel)
-_SUFFIXES = "S31|S2|S3|C2|C3|C6|H2|P4"
+# 完整型号：后缀不再写死，ESP32-C5 等新型号也能整体匹配；是否已登记由登记表核对。
+# （旧实现把后缀写死为 S31|S2|...，未登记型号会被截断成 ESP32 而悄悄转到经典款勘误表）
 _FULL_CHIP_RE = re.compile(
-    rf"(?<![A-Za-z0-9])ESP[-_ ]?32(?:[-_ ]?(?P<suffix>{_SUFFIXES}))?(?![A-Za-z0-9])", re.I
+    rf"(?<![A-Za-z0-9])ESP[-_ ]?32(?:[-_ ]?(?P<suffix>[A-Z]\d{{1,2}}))?(?![A-Za-z0-9])", re.I
 )
-_SHORT_CHIP_RE = re.compile(rf"(?<![A-Za-z0-9_\-.])(?P<suffix>{_SUFFIXES})(?![A-Za-z0-9_])", re.I)
+# 简写（“C3 的 ADC 问题”）只认已登记型号的后缀，避免把 v0、D0 等普通编号误当成芯片
+_SHORT_TEMPLATE = r"(?<![A-Za-z0-9_\-.])(?P<suffix>{suffixes})(?![A-Za-z0-9_])"
+_NO_CHIP_RE = re.compile(r"(?!)")
 _ALL_CHIP_INTENT_RE = re.compile(r"所有芯片|全部芯片|全系列|各系列|各芯片|哪些芯片|哪款芯片|所有型号|哪些型号")
 _ERRATA_CODE_RE = re.compile(r"(?<![A-Za-z0-9])(?:[A-Za-z][A-Za-z0-9_]*|\d+(?:\.\d+)+)-\d+(?:\.\d+)*(?![A-Za-z0-9])")
 _VERSION_RE = re.compile(r"(?<![A-Za-z0-9])v\d+\.\d+(?![\d.])", re.I)
@@ -96,8 +100,8 @@ def _canonical(suffix: Optional[str]) -> str:
     return "ESP32" if not suffix else f"ESP32-{suffix.upper()}"
 
 
-def detect_chips(text: str) -> tuple[list[str], str]:
-    """返回 (按出现顺序去重的芯片列表, 规范化文本)。"""
+def detect_chips(text: str, short_re: "re.Pattern[str]" = _NO_CHIP_RE) -> tuple[list[str], str]:
+    """返回 (按出现顺序去重的芯片列表, 规范化文本)。short_re 为已登记型号后缀的简写正则。"""
     found: list[str] = []
     spans: list[tuple[int, int]] = []
 
@@ -109,7 +113,7 @@ def detect_chips(text: str) -> tuple[list[str], str]:
 
     normalized = _FULL_CHIP_RE.sub(_full, text)
     spans = [m.span() for m in _FULL_CHIP_RE.finditer(normalized)]
-    for m in _SHORT_CHIP_RE.finditer(normalized):
+    for m in short_re.finditer(normalized):
         if any(s <= m.start() < e for s, e in spans):
             continue  # 已属于完整型号的一部分
         chip = _canonical(m.group("suffix"))
@@ -128,20 +132,52 @@ def expand_terms(text: str) -> list[str]:
 
 
 class QueryAnalyzer:
+    def __init__(self, chips: Optional[Sequence[str]] = None) -> None:
+        # 默认为内置基线；服务每次请求前会用 documents 表的登记表刷新（见 refresh）
+        self.chips: tuple[str, ...] = tuple(chips) if chips else ALL_CHIPS
+        self._short_re = self._build_short_re(self.chips)
+
+    @staticmethod
+    def _build_short_re(chips: Sequence[str]) -> "re.Pattern[str]":
+        # 长后缀优先（S31 先于 S3），否则 “S31” 会被 “S3” 抢先匹配
+        suffixes = sorted({c.split("-", 1)[1] for c in chips if "-" in c}, key=len, reverse=True)
+        return re.compile(_SHORT_TEMPLATE.format(suffixes="|".join(map(re.escape, suffixes))), re.I) if suffixes \
+            else _NO_CHIP_RE
+
+    def set_chips(self, chips: Sequence[str]) -> None:
+        """更新登记表；型号集合未变化时不重新编译正则。"""
+        new = tuple(sorted(set(chips)))
+        if new != tuple(sorted(self.chips)):
+            self.chips = new
+            self._short_re = self._build_short_re(new)
+
+    async def refresh(self) -> tuple[str, ...]:
+        """从 documents 表加载已登记型号（跨进程一致：页面增删文档后立即生效，无需重启）。"""
+        from src.db import postgres as pg  # 延迟导入，避免检索模块与存储模块循环依赖
+
+        self.set_chips(await pg.registered_chip_models())
+        return self.chips
+
+    def check_known(self, chips: Optional[Sequence[str]]) -> None:
+        if chips and (unknown := [c for c in chips if c not in self.chips]):
+            raise ValueError(f"未知芯片型号 {unknown}：库中尚未登记该型号")
+
     def analyze(self, question: str, chip_models: Optional[Sequence[str]] = None) -> QueryAnalysis:
         q = re.sub(r"\s+", " ", question).strip()
-        detected, normalized = detect_chips(q)
+        detected, normalized = detect_chips(q, self._short_re)
         if chip_models:
-            chips, source = list(dict.fromkeys(str(getattr(c, "value", c)) for c in chip_models)), "explicit"
+            chips, source = list(dict.fromkeys(str(getattr(c, "value", c)).strip().upper() for c in chip_models)), "explicit"
         elif detected:
             chips, source = detected, "detected"
         elif _ALL_CHIP_INTENT_RE.search(q):
-            chips, source = list(ALL_CHIPS), "all_intent"
+            chips, source = list(self.chips), "all_intent"
         else:
-            chips, source = list(ALL_CHIPS), "default_all"
-        unknown = [c for c in chips if c not in ALL_CHIPS]
+            chips, source = list(self.chips), "default_all"
+        unknown = [c for c in chips if c not in self.chips]
         if unknown:
-            raise ValueError(f"未知芯片型号: {unknown}")
+            raise ValueError(f"未知芯片型号 {unknown}：库中尚未登记该型号，请先在文档管理中上传对应的勘误表 PDF")
+        if not chips:
+            raise ValueError("尚未入库任何芯片文档，请先在文档管理中上传勘误表 PDF")
         return QueryAnalysis(
             question=q,
             normalized=normalized,

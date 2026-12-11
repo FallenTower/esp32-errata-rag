@@ -7,12 +7,17 @@
     python scripts/run_etl_and_sync.py --skip-parse    # 只做 Git 增量同步
     python scripts/run_etl_and_sync.py --full-scan     # 忽略 Git diff，对全部文档做块级哈希比对
     python scripts/run_etl_and_sync.py --only ESP32-S3 ESP32-C3
+    python scripts/run_etl_and_sync.py --json-out .cache/update.json   # 另存机器可读结果（页面文档管理使用）
+
+单份 PDF 解析失败（文件损坏 / 文件名无法识别型号）不会中断其他文档：该文档记为 failed、
+库中保留其旧版本，脚本最终以非 0 退出码提示。
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
 import sys
 import time
@@ -48,7 +53,7 @@ def print_report(parsed: dict[str, ParseResult], report: SyncReport, emb_tokens:
     by_doc = {d.doc_id: d for d in report.docs}
     for doc_id in sorted(set(by_doc) | set(parsed)):
         p, d = parsed.get(doc_id), by_doc.get(doc_id)
-        print(f" {doc_id:<18}{(d.chip_model if d else p.chip_model.value):<11}"
+        print(f" {doc_id:<18}{(d.chip_model if d else p.chip_model):<11}"
               f"{(p.pages if p else 0):>4}{(f'{p.seconds:.1f}' if p else '-'):>9}"
               f"{(d.parents_total if d else 0):>6}{(d.children_total if d else 0):>6}"
               f"{(d.added if d else 0):>6}{(d.updated if d else 0):>6}{(d.deleted if d else 0):>6}"
@@ -56,7 +61,7 @@ def print_report(parsed: dict[str, ParseResult], report: SyncReport, emb_tokens:
               f"{(f'{d.seconds:.1f}' if d else '-'):>9}  "
               f"{(p.status if p else '-')}/"
               f"{(d.action if d else ('noop(已同步)' if report.mode == 'noop' else 'not-synced'))}"
-              f"{(' ' + d.error) if d and d.error else ''}")
+              f"{(' ' + (d.error if d and d.error else (p.error if p else ''))) if (d and d.error) or (p and p.error) else ''}")
     print("-" * 118)
     print(f" 合计: 父块 {report.total('parents_total')} | 子块 {report.total('children_total')} | "
           f"新增 {report.total('added')} 修改 {report.total('updated')} 删除 {report.total('deleted')} "
@@ -88,6 +93,25 @@ async def consistency_check(report: SyncReport) -> bool:
     return ok
 
 
+def write_json(path: Path, parsed: dict[str, ParseResult], report: SyncReport, consistency: bool) -> None:
+    """机器可读的更新结果，供页面文档管理展示。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "ok": report.ok and consistency and not any(r.status == "failed" for r in parsed.values()),
+        "mode": report.mode, "head": report.head, "base": report.base, "log_id": report.log_id,
+        "consistency": consistency, "seconds": round(report.seconds, 1),
+        "parsed": [{"doc_id": r.doc_id, "chip_model": r.chip_model, "pdf": r.pdf_path.name, "status": r.status,
+                    "pages": r.pages, "error": r.error} for r in parsed.values()],
+        "docs": [{"doc_id": d.doc_id, "chip_model": d.chip_model, "path": d.path, "action": d.action,
+                  "parents_total": d.parents_total, "children_total": d.children_total,
+                  "added": d.added, "updated": d.updated, "deleted": d.deleted, "unchanged": d.unchanged,
+                  "embedding_calls": d.embedding_calls, "error": d.error} for d in report.docs],
+        "totals": {"added": report.total("added"), "updated": report.total("updated"),
+                   "deleted": report.total("deleted"), "unchanged": report.total("unchanged"),
+                   "embedding_calls": report.total("embedding_calls")},
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 async def main(args: argparse.Namespace) -> int:
     s = get_settings()
     only = set(args.only) if args.only else None
@@ -97,13 +121,19 @@ async def main(args: argparse.Namespace) -> int:
     if not args.skip_parse:
         t0 = time.perf_counter()
         log.info("阶段 1/3: Docling 解析 %s（HF_ENDPOINT=%s）", s.raw_pdf_dir, s.hf_endpoint)
-        for r in DoclingParser(s, use_cache=not args.no_cache).parse_all(only=only, force=args.force_parse):
-            parsed[r.doc_id] = r
+        try:
+            for r in DoclingParser(s, use_cache=not args.no_cache).parse_all(only=only, force=args.force_parse):
+                parsed[r.doc_id] = r
+        except FileNotFoundError:  # 目录为空（例如最后一份文档已通过页面删除）：仍继续同步以移除库中文档
+            log.warning("%s 下没有 PDF，跳过解析阶段", s.raw_pdf_dir)
+        n_failed = sum(r.status == "failed" for r in parsed.values())
+        if n_failed:
+            log.error("%d 份文档解析失败（库中保留其旧版本），详见下方报告", n_failed)
         log.info("解析阶段完成，耗时 %.1fs", time.perf_counter() - t0)
 
     # ---- 2. Git 提交固化文本基线 ----
     repo = MarkdownGitRepo(s.md_git_repo_dir)
-    n_parsed = sum(r.status != "skipped" for r in parsed.values())
+    n_parsed = sum(r.status in ("parsed", "cached") for r in parsed.values())
     sha = repo.commit_all(f"etl: docling 解析 {n_parsed} 份勘误表" if n_parsed else "etl: sync markdown")
     log.info("阶段 2/3: Markdown 仓库提交 %s", sha[:10] if sha else "（无变更）")
 
@@ -113,7 +143,10 @@ async def main(args: argparse.Namespace) -> int:
     try:
         report = await pipeline.sync(full_scan=args.full_scan)
         print_report(parsed, report, pipeline.embedder.stats.tokens)
-        ok = report.ok and await consistency_check(report)
+        consistency = await consistency_check(report)
+        ok = report.ok and consistency and not any(r.status == "failed" for r in parsed.values())
+        if args.json_out:
+            write_json(Path(args.json_out), parsed, report, consistency)
     finally:
         await pipeline.close()
         await pg.dispose_engine()
@@ -128,4 +161,5 @@ if __name__ == "__main__":
     ap.add_argument("--skip-parse", action="store_true", help="跳过 PDF 解析，仅同步 Git 仓库")
     ap.add_argument("--full-scan", action="store_true", help="忽略 Git diff，对全部文档做块级哈希比对")
     ap.add_argument("--only", nargs="*", help="仅解析指定芯片型号，如 ESP32-S3")
+    ap.add_argument("--json-out", default=None, help="把更新结果另存为 JSON 文件")
     sys.exit(asyncio.run(main(ap.parse_args())))

@@ -151,6 +151,7 @@ class QAService:
                          use_cache: bool = True, debug: bool = True) -> AsyncIterator[QAEvent]:
         t0 = time.perf_counter()
         timings: dict[str, float] = {}
+        await self.analyzer.refresh()  # 已登记型号以文档表为准：页面增删文档后立即生效
         analysis = self.analyzer.analyze(question, chip_models)
         timings["analyze_ms"] = _ms(t0)
 

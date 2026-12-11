@@ -72,6 +72,51 @@
     cursor: pointer; opacity: .6; box-shadow: 0 2px 6px rgba(0,0,0,.06); z-index: 5;
   }
   #debug-toggle:hover, #debug-toggle.on { opacity: 1; color: #1f6feb; border-color: #8ab4f8; }
+  #docs-toggle {
+    position: fixed; right: 18px; bottom: 156px; width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; border: 1px solid #dcdfe5; background: #fff; color: #8a9099;
+    cursor: pointer; opacity: .6; box-shadow: 0 2px 6px rgba(0,0,0,.06); z-index: 5;
+  }
+  #docs-toggle:hover, #docs-toggle.on { opacity: 1; color: #1f6feb; border-color: #8ab4f8; }
+  #docs-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(600px, 100vw);
+    background: #fff; border-left: 1px solid #e5e7eb; box-shadow: -8px 0 24px rgba(0,0,0,.08);
+    display: flex; flex-direction: column; z-index: 11;
+  }
+  #docs-panel[hidden] { display: none; }
+  #docs-panel header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; border-bottom: 1px solid #eef0f2; font-weight: 600; font-size: 14px;
+  }
+  #docs-close { border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: #8a9099; }
+  #docs-body { flex: 1; overflow: auto; padding: 14px 18px 18px; font-size: 13px; color: #374151; }
+  #docs-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  #docs-token-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  #docs-token-row[hidden] { display: none; }
+  #docs-token { flex: 1; padding: 6px 10px; border: 1px solid #dcdfe5; border-radius: 8px; font: inherit; }
+  .btn-sm {
+    border: 1px solid #dcdfe5; background: #fff; border-radius: 8px; padding: 5px 12px;
+    font-size: 12px; cursor: pointer; color: #374151; line-height: 1.5;
+  }
+  .btn-sm:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .btn-danger { color: #b91c1c; }
+  #docs-status { margin: 6px 0 4px; color: #1f2329; }
+  #docs-log {
+    margin: 8px 0 0; padding: 10px; background: #fafbfc; border-radius: 8px; max-height: 220px; overflow: auto;
+    white-space: pre-wrap; word-break: break-word; font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  #docs-log[hidden] { display: none; }
+  #docs-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  #docs-table th, #docs-table td { padding: 7px 6px; border-bottom: 1px solid #eef0f2; text-align: left; vertical-align: top; }
+  #docs-table th { color: #6b7280; font-weight: 600; font-size: 12px; }
+  .st-ok { color: #15803d; }
+  .st-warn { color: #b45309; }
+  .st-bad { color: #b91c1c; }
+  .docs-muted { color: #6b7280; font-size: 12px; }
+  #docs-warnings { margin-top: 10px; color: #b91c1c; }
+  #docs-foot { margin-top: 12px; word-break: break-all; }
   #debug-panel {
     position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw);
     background: #fff; border-left: 1px solid #e5e7eb; box-shadow: -8px 0 24px rgba(0,0,0,.08);
@@ -114,8 +159,43 @@
     <pre id="debug-content"></pre>
   </aside>
 
+  <button id="docs-toggle" type="button" title="文档管理" aria-label="文档管理" aria-pressed="false">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+      <polyline points="14 2 14 8 20 8"></polyline>
+      <line x1="16" y1="13" x2="8" y2="13"></line>
+      <line x1="16" y1="17" x2="8" y2="17"></line>
+      <line x1="10" y1="9" x2="8" y2="9"></line>
+    </svg>
+  </button>
+
+  <aside id="docs-panel" hidden>
+    <header><span>文档管理</span><button id="docs-close" type="button" title="关闭" aria-label="关闭">×</button></header>
+    <div id="docs-body">
+      <div id="docs-token-row" hidden>
+        <input id="docs-token" type="password" placeholder="管理口令（.env 中的 ADMIN_TOKEN）" autocomplete="off">
+        <button id="docs-token-save" class="btn-sm" type="button">保存</button>
+      </div>
+      <div id="docs-toolbar">
+        <label class="btn-sm btn-primary">上传 PDF<input id="docs-file" type="file" accept="application/pdf,.pdf" multiple hidden></label>
+        <button id="docs-sync" class="btn-sm" type="button">对账并修复</button>
+        <button id="docs-reload" class="btn-sm" type="button">刷新</button>
+      </div>
+      <div id="docs-status" class="docs-muted"></div>
+      <pre id="docs-log" hidden></pre>
+      <table id="docs-table">
+        <thead><tr><th>芯片</th><th>状态</th><th>本地 PDF</th><th>勘误条目</th><th></th></tr></thead>
+        <tbody id="docs-rows"></tbody>
+      </table>
+      <div id="docs-warnings"></div>
+      <div id="docs-foot" class="docs-muted"></div>
+    </div>
+  </aside>
+
   <script src="/ui/vendor/marked.min.js"></script>
   <script src="/ui/vendor/purify.min.js"></script>
+  <script src="/ui/documents.js"></script>
   <script>
   (function () {
     'use strict';

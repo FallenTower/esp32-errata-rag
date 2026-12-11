@@ -104,9 +104,10 @@ async def verify_postgres(report: Report, reset: bool) -> None:
                      str(fk["ondelete"]).upper() == "CASCADE" for fk in fks)
     report.add("PG 外键 parent_chunks.doc_id", cascade_ok, "→ documents.doc_id ON DELETE CASCADE")
 
-    labels = schema.get("__enums__", {}).get("chip_model_enum", [])
-    expected_labels = [m.value for m in ChipModel]
-    report.add("PG 枚举 chip_model_enum", labels == expected_labels, f"{len(labels)} 款芯片")
+    # documents.chip_model 已由原生枚举改为文本列：新型号无需 ALTER TYPE 即可入库
+    col_type = schema.get("__column_types__", {}).get("documents.chip_model", "")
+    report.add("PG 列 documents.chip_model 为文本列", col_type.upper().startswith("VARCHAR"),
+               f"类型 {col_type or '未知'}")
 
     # 冒烟：事务内写入文档 + 父块，删除文档验证级联，最后整体回滚（不留脏数据）
     engine = pg.get_engine()

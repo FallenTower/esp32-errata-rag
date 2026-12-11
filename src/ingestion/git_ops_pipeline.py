@@ -219,8 +219,10 @@ class GitOpsPipeline:
         st = DocSyncStats(doc_id=Path(path).stem, path=path)
         try:
             md = parse_markdown(self.repo.read_file(path, head))
-            st.doc_id, st.chip_model = md.doc_id, md.chip_model.value
+            st.doc_id, st.chip_model = md.doc_id, md.chip_model
             new = {p.parent_id: p for p in md.parents}
+            if not new:  # 空文档 / 版式无法识别：拒绝入库，避免一个没有任何勘误条目的“空壳”登记芯片
+                raise ValueError("未解析出任何勘误条目（PDF 可能为空或版式无法识别）")
             children = {pid: split_child_chunks(p) for pid, p in new.items()}
             st.parents_total = len(new)
             st.children_total = sum(len(c) for c in children.values())
@@ -297,7 +299,7 @@ class GitOpsPipeline:
 
             # 4) 该芯片的语义缓存失效
             if added or modified or deleted:
-                await qd.invalidate_cache_for_chips([md.chip_model.value])
+                await qd.invalidate_cache_for_chips([md.chip_model])
                 st.qdrant_writes += 1
 
             st.action = "created" if doc_row is None else "updated"
@@ -312,7 +314,7 @@ class GitOpsPipeline:
 
     async def _remove_document(self, path: str, doc_row: pg.Document) -> DocSyncStats:
         t0 = time.perf_counter()
-        st = DocSyncStats(doc_id=doc_row.doc_id, path=path, chip_model=str(doc_row.chip_model.value))
+        st = DocSyncStats(doc_id=doc_row.doc_id, path=path, chip_model=str(doc_row.chip_model))
         try:
             await qd.delete_children_by_doc_id(doc_row.doc_id)
             async with pg.session_scope() as session:
