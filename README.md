@@ -35,8 +35,8 @@
 ### 1. 克隆项目并配置
 
 ```bash
-git clone <你的仓库地址>
-cd <项目目录>
+git clone https://github.com/FallenTower/esp32-errata-rag.git
+cd esp32-errata-rag
 cp .env.example .env
 ```
 
