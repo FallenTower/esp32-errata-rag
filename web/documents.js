@@ -13,7 +13,6 @@
   var tokenInput = document.getElementById('docs-token');
   var tokenSave = document.getElementById('docs-token-save');
   var syncBtn = document.getElementById('docs-sync');
-  var reloadBtn = document.getElementById('docs-reload');
   var statusEl = document.getElementById('docs-status');
   var logEl = document.getElementById('docs-log');
   var rowsEl = document.getElementById('docs-rows');
@@ -52,14 +51,6 @@
   }
 
   // ---------------- 展示 ----------------
-  var STATUS = {
-    ok: ['已入库', 'st-ok'],
-    changed: ['本地文件已变化，待更新', 'st-warn'],
-    not_indexed: ['本地有 PDF，未入库', 'st-warn'],
-    missing_pdf: ['文件夹中已无 PDF，更新后将移除', 'st-warn'],
-    multiple_pdfs: ['存在多份 PDF，请只保留一份', 'st-bad']
-  };
-
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -79,10 +70,7 @@
     lastRows.forEach(function (d) {
       var tr = document.createElement('tr');
       tr.appendChild(el('td', '', d.chip_model));
-      var st = STATUS[d.status] || [d.status, ''];
-      tr.appendChild(el('td', st[1], st[0]));
       tr.appendChild(el('td', 'docs-muted', (d.pdfs || []).join('\n') || '无'));
-      tr.appendChild(el('td', '', d.in_library ? String(d.parent_chunks) : '-'));
       rowsEl.appendChild(tr);
     });
     warnEl.textContent = '';
@@ -107,7 +95,7 @@
 
   function summarize(task) {
     var r = task.result || {};
-    if (task.status === 'running') return '正在更新资料，解析可能需要一两分钟…';
+    if (task.status === 'running') return '正在更新资料，解析需要一些时间…';
     if (task.status === 'failed') return '更新未完成：' + (task.error || '请查看日志');
     var parts = [];
     (r.docs || []).forEach(function (d) {
@@ -146,7 +134,7 @@
       task = await api(BASE + '/tasks/' + followed);
     } catch (e) {
       stopFollow();
-      setStatus(e.message + '。请点击“刷新”查看文档状态。', 'st-bad');
+      setStatus(e.message + '。请刷新页面查看文档状态。', 'st-bad');
       syncBtn.disabled = false;
       return;
     }
@@ -219,5 +207,4 @@
   });
 
   syncBtn.addEventListener('click', sync);
-  reloadBtn.addEventListener('click', load);
 })();

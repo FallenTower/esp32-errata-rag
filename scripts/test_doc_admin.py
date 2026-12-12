@@ -268,7 +268,9 @@ async def run(client: httpx.AsyncClient, ck: Checks) -> None:
         ck.add(case, "面板只保留“更新资料”按钮，没有上传与删除入口",
                'id="docs-sync"' in html and "更新资料" in html and 'id="docs-panel" hidden' in html
                and 'type="file"' not in html and "docs-file" not in html
-               and "btn-danger" not in html and ">删除<" not in html)
+               and "btn-danger" not in html and ">删除<" not in html
+               and "docs-reload" not in html and ">刷新<" not in html
+               and "<th>状态</th>" not in html and "<th>勘误条目</th>" not in html)
         js = (await client.get("/ui/documents.js")).text
         ck.add(case, "面板脚本不再调用上传 / 删除 / 预检查接口",
                len(js) > 3000 and "/check" not in js and "'DELETE'" not in js and "/sync" in js, len(js))
