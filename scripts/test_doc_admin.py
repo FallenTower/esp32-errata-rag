@@ -274,6 +274,8 @@ async def run(client: httpx.AsyncClient, ck: Checks) -> None:
         js = (await client.get("/ui/documents.js")).text
         ck.add(case, "面板脚本不再调用上传 / 删除 / 预检查接口",
                len(js) > 3000 and "/check" not in js and "'DELETE'" not in js and "/sync" in js, len(js))
+        ck.add(case, "面板显示“文档数量”",
+               'id="docs-count"' in html and "文档数量：" in js and "in_library" in js)
     finally:
         # 恢复基线：无论中途是否失败，都把文件放回原位，再更新一次使库与文件夹一致
         if moved and (HOLD_DIR / target_pdf.name).exists():

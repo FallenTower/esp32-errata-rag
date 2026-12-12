@@ -18,6 +18,7 @@
   var rowsEl = document.getElementById('docs-rows');
   var warnEl = document.getElementById('docs-warnings');
   var footEl = document.getElementById('docs-foot');
+  var countEl = document.getElementById('docs-count');
 
   var isOpen = false;
   var lastRows = [];     // 最近一次文档列表，用于更新前提示
@@ -89,6 +90,7 @@
       warnEl.appendChild(el('div', 'st-warn', '点击“更新资料”后，将从库中移除：' +
         removing.map(function (d) { return d.chip_model; }).join('、') + '。'));
     }
+    countEl.textContent = '文档数量：' + lastRows.filter(function (d) { return d.in_library; }).length;
     footEl.textContent = 'PDF 目录：' + data.raw_pdf_dir;
     syncBtn.disabled = !!data.busy;
   }

@@ -107,6 +107,7 @@
     white-space: pre-wrap; word-break: break-word; font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
   }
   #docs-log[hidden] { display: none; }
+  #docs-count { margin-top: 12px; color: #1f2329; }
   #docs-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
   #docs-table th, #docs-table td { padding: 7px 6px; border-bottom: 1px solid #eef0f2; text-align: left; vertical-align: top; }
   #docs-table th { color: #6b7280; font-weight: 600; font-size: 12px; }
@@ -182,6 +183,7 @@
       <div id="docs-hint" class="docs-muted">新增、替换或删除 PDF 直接在文件夹中操作，完成后点击“更新资料”。</div>
       <div id="docs-status" class="docs-muted"></div>
       <pre id="docs-log" hidden></pre>
+      <div id="docs-count"></div>
       <table id="docs-table">
         <thead><tr><th>芯片</th><th>本地 PDF</th></tr></thead>
         <tbody id="docs-rows"></tbody>
