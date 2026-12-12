@@ -11,10 +11,7 @@
   DELETE /api/v1/admin/cache       清理语义缓存（全部 / 指定芯片 / 仅 L1）
 文档管理（聊天页“文档管理”面板使用，同样受 ADMIN_TOKEN 保护；新型号无需改代码或重启）
   GET    /api/v1/admin/documents                文档列表 + 本地 PDF 与库的一致性状态
-  GET    /api/v1/admin/documents/check          上传前预检查（文件名 → 芯片型号）
-  POST   /api/v1/admin/documents                上传 PDF（请求体为文件内容），后台入库 / 更新
-  POST   /api/v1/admin/documents/sync           对账并修复：解析有变化的本地 PDF 并同步
-  DELETE /api/v1/admin/documents/{doc_id}       删除文档（PDF 移入 .trash，并从库中移除）
+  POST   /api/v1/admin/documents/sync           更新资料：按文件夹中的实际 PDF 新增 / 更新 / 移除库中文档
   GET    /api/v1/admin/documents/tasks/{task}   后台更新任务的进度与结果
 健康检查
   GET /health
@@ -40,7 +37,7 @@ from sqlalchemy import func, select
 from src.config import get_settings
 from src.db import postgres as pg
 from src.db import qdrant_client as qd
-from src.doc_manager import MAX_UPLOAD_BYTES, DocManager, DocManagerBusy
+from src.doc_manager import DocManager, DocManagerBusy
 from src.retrieval.qa_service import QAEvent, QAService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
@@ -155,6 +152,10 @@ def _sse(ev: QAEvent) -> str:
 async def ask_stream(req: AskRequest, qa: QAService = Depends(get_qa)) -> StreamingResponse:
     chips = _chips(req.chip_models)
     await _check_chips(qa, chips)
+    try:  # 问题文字中出现未登记型号时，在开始输出前就以 422 返回（与非流式接口一致）
+        qa.analyzer.analyze(req.question, chips)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     async def gen() -> AsyncIterator[str]:
         try:
@@ -295,9 +296,7 @@ def get_docs(request: Request) -> DocManager:
 def _doc_http_error(exc: Exception) -> HTTPException:
     if isinstance(exc, DocManagerBusy):
         return HTTPException(status_code=409, detail=str(exc))
-    if isinstance(exc, FileNotFoundError):
-        return HTTPException(status_code=404, detail=str(exc))
-    return HTTPException(status_code=422, detail=str(exc))  # ValueError：文件名 / 内容不合法
+    return HTTPException(status_code=422, detail=str(exc))  # ValueError：文件夹中有无法识别型号的 PDF
 
 
 @app.get("/api/v1/admin/documents", tags=["文档管理"], summary="文档列表与本地 PDF 一致性", dependencies=_DOCS_ADMIN)
@@ -305,43 +304,12 @@ async def list_documents(docs: DocManager = Depends(get_docs)) -> dict[str, Any]
     return await docs.list_documents()
 
 
-@app.get("/api/v1/admin/documents/check", tags=["文档管理"], summary="上传前预检查", dependencies=_DOCS_ADMIN)
-async def check_document(filename: str = Query(min_length=1, max_length=255),
-                         docs: DocManager = Depends(get_docs)) -> dict[str, Any]:
-    try:
-        return await docs.check_filename(filename)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-
-@app.post("/api/v1/admin/documents", status_code=202, tags=["文档管理"],
-          summary="上传 PDF（请求体为文件内容）并在后台入库 / 更新", dependencies=_DOCS_ADMIN)
-async def upload_document(request: Request, filename: str = Query(min_length=1, max_length=255),
-                          docs: DocManager = Depends(get_docs)) -> dict[str, Any]:
-    length = request.headers.get("content-length", "")
-    if length.isdigit() and int(length) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail=f"文件超过 {MAX_UPLOAD_BYTES // (1024 * 1024)} MB 上限")
-    try:
-        return await docs.upload(filename, await request.body())
-    except (DocManagerBusy, FileNotFoundError, ValueError) as exc:
-        raise _doc_http_error(exc) from exc
-
-
 @app.post("/api/v1/admin/documents/sync", status_code=202, tags=["文档管理"],
-          summary="对账并修复：解析有变化的本地 PDF 并同步（只新增 / 更新，不删除)", dependencies=_DOCS_ADMIN)
+          summary="更新资料：按文件夹中的实际 PDF 新增 / 更新 / 移除库中文档", dependencies=_DOCS_ADMIN)
 async def sync_documents(docs: DocManager = Depends(get_docs)) -> dict[str, Any]:
     try:
         return await docs.sync_all()
-    except DocManagerBusy as exc:
-        raise _doc_http_error(exc) from exc
-
-
-@app.delete("/api/v1/admin/documents/{doc_id}", status_code=202, tags=["文档管理"],
-            summary="删除文档：PDF 移入 .trash，并从库中移除", dependencies=_DOCS_ADMIN)
-async def remove_document(doc_id: str, docs: DocManager = Depends(get_docs)) -> dict[str, Any]:
-    try:
-        return await docs.remove(doc_id)
-    except (DocManagerBusy, FileNotFoundError, ValueError) as exc:
+    except (DocManagerBusy, ValueError) as exc:
         raise _doc_http_error(exc) from exc
 
 

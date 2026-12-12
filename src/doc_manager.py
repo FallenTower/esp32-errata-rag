@@ -1,13 +1,15 @@
-"""文档管理：本地 PDF 与库中文档的一致性对账、上传、删除，以及后台更新任务。
+"""文档管理：按 data/raw_pdfs 文件夹中的实际 PDF 更新库（新增 / 更新 / 移除）。
 
 设计要点
 --------
-- “库中有哪些文档”以 data/raw_pdfs 下的实际 PDF 为准：删除文档时把 PDF 移入 data/raw_pdfs/.trash/
-  （等待手动清空，随时可恢复），同时删除对应的 Markdown，再同步，使库与本地保持一致。
+- 文件夹是唯一事实来源：增删改 PDF 都直接在该文件夹里进行，网页只提供“更新资料”按钮。
+  点击后，新放入的 PDF 入库；内容变化的 PDF 重新入库；文件夹里已不存在的芯片，其文档从库中移除。
+- 移除会删除对应的 Markdown 文件（内容仍保留在嵌套 Git 仓库的历史里）。
+  把 PDF 放回文件夹再点一次更新即可恢复。
+- 文件夹中存在无法识别芯片型号的 PDF 时，更新会被拒绝并提示重命名，避免误删库中文档。
 - 更新任务以子进程运行 scripts/run_etl_and_sync.py，与命令行手工更新是同一个入口：
   解析、提交、同步、一致性校验只有一份实现；Docling / torch 的内存与事件循环也由此和问答服务隔离。
 - 同一时刻只允许一个更新任务，并与 /api/v1/admin/sync 共用一把锁，避免两个进程同时写库。
-- 删除只移动文件，不做不可恢复的销毁：PDF 进 .trash，Markdown 保留在嵌套 Git 仓库的历史里。
 """
 
 from __future__ import annotations
@@ -30,18 +32,16 @@ from src.config import PROJECT_ROOT, Settings, get_settings
 from src.db import postgres as pg
 from src.ingestion import metadata_extractor as mx
 
-TRASH_DIRNAME = ".trash"
-MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 MAX_TASKS = 20
 UPDATE_SCRIPT = PROJECT_ROOT / "scripts" / "run_etl_and_sync.py"
 RESULT_DIR = PROJECT_ROOT / ".cache" / "doc_updates"
 
 # 本地 PDF 与库中文档的一致性状态
-STATUS_OK = "ok"                  # 已入库，且本地文件与入库时一致
-STATUS_CHANGED = "changed"        # 已入库，但本地 PDF 内容已变化，待更新
+STATUS_OK = "ok"                    # 已入库，且本地文件与入库时一致
+STATUS_CHANGED = "changed"          # 已入库，但本地 PDF 内容已变化，待更新
 STATUS_NOT_INDEXED = "not_indexed"  # 本地有 PDF，尚未入库
-STATUS_MISSING_PDF = "missing_pdf"  # 库中有文档，但本地 PDF 已不存在
-STATUS_MULTIPLE = "multiple_pdfs"   # 同一芯片存在多份 PDF，无法确定以哪份为准
+STATUS_MISSING_PDF = "missing_pdf"  # 库中有文档，但本地 PDF 已不存在，更新时将移除
+STATUS_MULTIPLE = "multiple_pdfs"   # 同一芯片存在多份 PDF，入库时以文件名排序靠后的为准
 
 
 class DocManagerBusy(RuntimeError):
@@ -63,7 +63,7 @@ def _sha256(path: Path) -> str:
 @dataclass
 class DocTask:
     id: str
-    kind: str  # upload | remove | sync
+    kind: str  # sync
     label: str
     status: str = "running"  # running | done | failed
     started_at: str = ""
@@ -91,7 +91,6 @@ class DocManager:
                  on_finished: Optional[Callable[[bool], Awaitable[None]]] = None) -> None:
         self.s = settings or get_settings()
         self.raw_dir = self.s.raw_pdf_dir
-        self.trash_dir = self.raw_dir / TRASH_DIRNAME
         self.lock = lock or asyncio.Lock()
         self.on_finished = on_finished
         self.tasks: dict[str, DocTask] = {}
@@ -147,79 +146,39 @@ class DocManager:
         running = next((t for t in self.tasks.values() if t.status == "running"), None)
         return {"documents": rows, "unrecognized_pdfs": unrecognized, "busy": self.lock.locked() or self._reserved,
                 "running_task": running.to_dict(log_tail=0) if running else None,
-                "auth_required": bool(self.s.admin_token),
-                "raw_pdf_dir": str(self.raw_dir), "trash_dir": str(self.trash_dir),
-                "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024)}
+                "auth_required": bool(self.s.admin_token), "raw_pdf_dir": str(self.raw_dir)}
 
-    async def check_filename(self, filename: str) -> dict[str, Any]:
-        """上传前预检查：文件名对应的芯片型号，以及该芯片是否已有文档。"""
-        name, chip = self._validate_filename(filename)
-        return {"filename": name, "chip_model": chip, "exists": chip in await pg.registered_chip_models()}
-
-    # ---------------- 文件操作 ----------------
-    def _validate_filename(self, filename: str) -> tuple[str, str]:
-        name = Path(filename.replace("\\", "/")).name.strip()
-        if not name or name.startswith(".") or not name.lower().endswith(".pdf") or len(name) > 200:
-            raise ValueError("文件名无效：请使用以 .pdf 结尾的普通文件名")
-        chip = mx.chip_model_from_filename(name)
-        if chip is None:
-            raise ValueError(f"无法从文件名“{name}”识别芯片型号：请包含型号标识，如 esp32s3、esp32c5")
-        return name, chip
-
+    # ---------------- 更新资料 ----------------
     def _ensure_idle(self) -> None:
         if self.lock.locked() or self._reserved:
             raise DocManagerBusy("已有文档更新任务在执行，请等待其完成后再试")
 
-    def _trash(self, path: Path) -> str:
-        """移入 .trash（不销毁），文件名加时间前缀避免同名覆盖；返回相对 .trash 的文件名。"""
-        self.trash_dir.mkdir(parents=True, exist_ok=True)
-        target = self.trash_dir / f"{datetime.now():%Y%m%d-%H%M%S}-{path.name}"
-        os.replace(path, target)
-        return target.name
-
-    async def upload(self, filename: str, data: bytes) -> dict[str, Any]:
-        name, chip = self._validate_filename(filename)
-        if not data:
-            raise ValueError("上传内容为空")
-        if len(data) > MAX_UPLOAD_BYTES:
-            raise ValueError(f"文件超过 {MAX_UPLOAD_BYTES // (1024 * 1024)} MB 上限")
-        if not data.startswith(b"%PDF-"):
-            raise ValueError("文件不是有效的 PDF（缺少 %PDF- 文件头）")
-        self._ensure_idle()
-        # 同一芯片只保留一份 PDF：旧文件先移入 .trash，避免出现两份 PDF 而无法确定以哪份为准
-        local, _ = self._local_pdfs()
-        trashed = [self._trash(self.raw_dir / n) for n in local.get(chip, [])]
-        tmp = self.raw_dir / f".{name}.{uuid.uuid4().hex[:8]}.part"
-        tmp.write_bytes(data)
-        os.replace(tmp, self.raw_dir / name)
-        task = await self.start("upload", f"入库 {chip}", ["--only", chip])
-        return {"task": task.to_dict(log_tail=0), "chip_model": chip, "filename": name, "replaced": trashed}
-
-    async def remove(self, doc_id: str) -> dict[str, Any]:
+    async def _remove_missing_markdown(self, local_chips: set[str]) -> list[str]:
+        """删除文件夹中已没有 PDF 的芯片所对应的 Markdown；返回将被移除的芯片型号。"""
         async with pg.get_sessionmaker()() as session:
-            doc = (await session.execute(
-                select(pg.Document).where(pg.Document.doc_id == doc_id))).scalar_one_or_none()
-        if doc is None:
-            raise FileNotFoundError(f"库中没有文档 {doc_id}")
-        self._ensure_idle()
-        chip = str(doc.chip_model)
-        local, _ = self._local_pdfs()
-        trashed = [self._trash(self.raw_dir / n) for n in local.get(chip, [])]
-        md = (self.s.md_git_repo_dir / doc.md_file_path).resolve()
-        if md.parent != self.s.md_git_repo_dir.resolve():
-            raise ValueError(f"Markdown 路径异常，已中止删除：{doc.md_file_path}")
-        md_removed = md.exists()
-        if md_removed:
-            md.unlink()  # 内容仍保留在 Markdown 仓库的 Git 历史中
-        task = await self.start("remove", f"移除 {chip}", ["--skip-parse"])
-        return {"task": task.to_dict(log_tail=0), "chip_model": chip, "trashed": trashed,
-                "markdown_removed": md_removed}
+            docs = (await session.execute(select(pg.Document))).scalars().all()
+        removing = []
+        for doc in docs:
+            if str(doc.chip_model) in local_chips:
+                continue
+            md = (self.s.md_git_repo_dir / doc.md_file_path).resolve()
+            if md.parent != self.s.md_git_repo_dir.resolve():
+                raise ValueError(f"Markdown 路径异常，已中止更新：{doc.md_file_path}")
+            if md.exists():
+                md.unlink()  # 内容仍保留在 Markdown 仓库的 Git 历史中；放回 PDF 后可恢复
+            removing.append(str(doc.chip_model))
+        return removing
 
     async def sync_all(self) -> dict[str, Any]:
-        """对账并修复：解析所有有变化的本地 PDF 并同步入库（只新增/更新，不删除库中文档）。"""
+        """更新资料：以文件夹中的 PDF 为准，新增 / 更新文档，并移除文件夹中已不存在的芯片文档。"""
         self._ensure_idle()
-        task = await self.start("sync", "对账并修复", [])
-        return {"task": task.to_dict(log_tail=0)}
+        local, unrecognized = self._local_pdfs()
+        if unrecognized:  # 无法识别型号的文件不能当作“不存在”，否则会误删库中文档
+            raise ValueError("有 PDF 无法识别芯片型号，请先重命名（文件名需包含型号，如 esp32s3）："
+                             + "、".join(unrecognized))
+        removing = await self._remove_missing_markdown(set(local))
+        task = await self.start("sync", "更新资料", [])
+        return {"task": task.to_dict(log_tail=0), "removing": removing}
 
     # ---------------- 后台更新任务 ----------------
     async def start(self, kind: str, label: str, args: list[str]) -> DocTask:

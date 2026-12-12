@@ -101,7 +101,6 @@
   }
   .btn-sm:disabled { opacity: .45; cursor: not-allowed; }
   .btn-primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
-  .btn-danger { color: #b91c1c; }
   #docs-status { margin: 6px 0 4px; color: #1f2329; }
   #docs-log {
     margin: 8px 0 0; padding: 10px; background: #fafbfc; border-radius: 8px; max-height: 220px; overflow: auto;
@@ -178,14 +177,14 @@
         <button id="docs-token-save" class="btn-sm" type="button">保存</button>
       </div>
       <div id="docs-toolbar">
-        <label class="btn-sm btn-primary">上传 PDF<input id="docs-file" type="file" accept="application/pdf,.pdf" multiple hidden></label>
-        <button id="docs-sync" class="btn-sm" type="button">对账并修复</button>
+        <button id="docs-sync" class="btn-sm btn-primary" type="button">更新资料</button>
         <button id="docs-reload" class="btn-sm" type="button">刷新</button>
       </div>
+      <div id="docs-hint" class="docs-muted">新增、替换或删除 PDF 请直接在文件夹中操作，完成后点击“更新资料”。</div>
       <div id="docs-status" class="docs-muted"></div>
       <pre id="docs-log" hidden></pre>
       <table id="docs-table">
-        <thead><tr><th>芯片</th><th>状态</th><th>本地 PDF</th><th>勘误条目</th><th></th></tr></thead>
+        <thead><tr><th>芯片</th><th>状态</th><th>本地 PDF</th><th>勘误条目</th></tr></thead>
         <tbody id="docs-rows"></tbody>
       </table>
       <div id="docs-warnings"></div>
